@@ -1,0 +1,16 @@
+name: "accessibility-test-framework"
+description:
+    "This library collects various accessibility-related checks on View objects "
+    "as well as AccessibilityNodeInfo objects (which the Android framework "
+    "derives from Views and sends to AccessibilityServices)."
+
+third_party {
+  identifier {
+    type: "Git"
+    value: "https://github.com/google/Accessibility-Test-Framework-for-Android"
+    primary_source: true
+  }
+  version: "858625c4d9ad2acddee5cfbc1dedd54c76da9365"
+  last_upgrade_date { year: 2024 month: 3 day: 18 }
+  license_type: NOTICE
+}
