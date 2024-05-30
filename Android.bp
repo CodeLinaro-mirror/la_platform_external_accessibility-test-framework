@@ -20,6 +20,7 @@ android_library {
         "guava-android-annotation-stubs",
         "hamcrest",
         "hamcrest-library",
+        "jsoup",
         "libprotobuf-java-lite",
     ],
     plugins: ["auto_value_plugin"],
