@@ -1,0 +1,26 @@
+android_library {
+    name: "aatf",
+    srcs: [
+        "src/main/java/**/*.java",
+    ],
+    exclude_srcs: ["src/main/java/com/google/android/apps/common/testing/accessibility/framework/integrations/espresso/*"],
+    resource_dirs: ["src/main/resources/*/"],
+    visibility: ["//visibility:public"],
+    static_libs: [
+        "aatf-java-proto-lite",
+        "guava",
+    ],
+    libs: [
+        "auto_value_annotations",
+        "checker-qual",
+        "com.google.android.material_material",
+        "error_prone_annotations",
+        "guava-android-annotation-stubs",
+        "hamcrest",
+        "hamcrest-library",
+        "jsoup",
+        "libprotobuf-java-lite",
+    ],
+    plugins: ["auto_value_plugin"],
+    manifest: "src/main/AndroidManifest.xml",
+}
