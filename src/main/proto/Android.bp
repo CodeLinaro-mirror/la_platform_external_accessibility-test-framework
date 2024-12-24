@@ -1,0 +1,11 @@
+java_library_static {
+    name: "aatf-java-proto-lite",
+    visibility: ["//visibility:public"],
+    proto: {
+        type: "lite",
+        canonical_path_from_root: false,
+    },
+    srcs: [
+        "**/*.proto"
+    ],
+}
