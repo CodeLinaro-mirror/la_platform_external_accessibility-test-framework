@@ -1,1 +1,7 @@
+# Bug component: 1826821
+caseyburkhardt@google.com
+
+# Android Accessibility Team OWNERS
+file:platform/frameworks/base:/services/accessibility/OWNERS
+
 include platform/system/core:main:/janitors/OWNERS
