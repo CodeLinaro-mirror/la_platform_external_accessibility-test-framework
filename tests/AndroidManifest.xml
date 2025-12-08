@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.google.android.apps.common.testing.accessibility.framework.tests">
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
+
+  <application>
+      <uses-library android:name="android.test.runner" />
+  </application>
+
+  <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
+                   android:targetPackage="com.google.android.apps.common.testing.accessibility.framework.tests"
+                   android:label="Accessibility Test Framework Tests"/>
+</manifest>
