@@ -107,6 +107,29 @@ public final class ElementMatchers {
         stringMatcher, "className", ViewHierarchyElement::getClassName);
   }
 
+  /**
+   * Returns a matcher that matches if the fully qualified resource name of the source view's id is
+   * equal to the provided string.
+   *
+   * <p>Convenience method for {@code withResourceName(is(string))}.
+   *
+   * @param string value to match with the element's resourceName
+   */
+  public static Matcher<ViewHierarchyElement> withResourceName(String string) {
+    return withResourceName(is(string));
+  }
+
+  /**
+   * Returns a matcher that matches if the fully qualified resource name of the source view's id
+   * matches the provided matcher.
+   *
+   * @param stringMatcher matcher applied to the value of the element's resourceName
+   */
+  public static Matcher<ViewHierarchyElement> withResourceName(Matcher<String> stringMatcher) {
+    return new WithStringFeatureMatcher(
+        stringMatcher, "resourceName", ViewHierarchyElement::getResourceName);
+  }
+
   /** Returns a matcher that matches if the element is clickable. */
   public static Matcher<ViewHierarchyElement> isClickable() {
     return new WithBooleanFeatureMatcher(is(true), "clickable", ViewHierarchyElement::isClickable);
