@@ -111,6 +111,9 @@ public final class ElementMatchers {
    * Returns a matcher that matches if the fully qualified resource name of the source view's id is
    * equal to the provided string.
    *
+   * <p>A fully qualified resource name is of the form "package:type/entry", for example:
+   * "androidx.test.ui.app:id/large_view".
+   *
    * <p>Convenience method for {@code withResourceName(is(string))}.
    *
    * @param string value to match with the element's resourceName
@@ -122,6 +125,9 @@ public final class ElementMatchers {
   /**
    * Returns a matcher that matches if the fully qualified resource name of the source view's id
    * matches the provided matcher.
+   *
+   * <p>A fully qualified resource name is of the form "package:type/entry", for example:
+   * "androidx.test.ui.app:id/large_view"
    *
    * @param stringMatcher matcher applied to the value of the element's resourceName
    */
