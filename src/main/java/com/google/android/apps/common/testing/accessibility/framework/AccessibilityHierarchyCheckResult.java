@@ -6,6 +6,7 @@ import com.google.android.apps.common.testing.accessibility.framework.proto.Acce
 import com.google.android.apps.common.testing.accessibility.framework.proto.AccessibilityEvaluationProtos.AnswerProto;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchy;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
+import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElementSupplier;
 import com.google.common.annotations.Beta;
 import com.google.common.collect.ImmutableList;
 import java.util.Locale;
@@ -17,7 +18,8 @@ import org.jsoup.Jsoup;
 /**
  * Result generated when an accessibility check runs on a {@code ViewHierarchyElement}.
  */
-public class AccessibilityHierarchyCheckResult extends AccessibilityCheckResult {
+public class AccessibilityHierarchyCheckResult extends AccessibilityCheckResult
+    implements ViewHierarchyElementSupplier {
 
   private final int resultId;
   private final @Nullable ViewHierarchyElement element;
@@ -213,6 +215,7 @@ public class AccessibilityHierarchyCheckResult extends AccessibilityCheckResult 
    *     to a specific element within a view hierarchy.
    */
   @Pure
+  @Override
   public @Nullable ViewHierarchyElement getElement() {
     return element;
   }
