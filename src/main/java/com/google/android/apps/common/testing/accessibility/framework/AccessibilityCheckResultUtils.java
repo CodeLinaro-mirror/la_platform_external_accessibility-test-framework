@@ -29,6 +29,7 @@ import com.google.android.apps.common.testing.accessibility.framework.checks.Spe
 import com.google.android.apps.common.testing.accessibility.framework.checks.TextContrastCheck;
 import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
+import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElementSupplier;
 import com.google.common.collect.ImmutableBiMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -193,20 +194,22 @@ public final class AccessibilityCheckResultUtils {
         return (view != null) && viewMatcher.matches(view);
       }
     };
+
   }
 
   /**
-   * Returns a {@link Matcher} for an {@link AccessibilityViewCheckResult} whose element matches the
-   * given matcher for a {@link ViewHierarchyElement}.
+   * Returns a {@link Matcher}, typically used on a {@link AccessibilityViewCheckResult} or {@link
+   * AccessibilityHierarchyCheckResult}, whose element matches the given matcher for a {@link
+   * ViewHierarchyElement}.
    *
    * @param elementMatcher a {@code Matcher} for a {@code ViewHierarchyElement}
-   * @return a {@code Matcher} for an {@code AccessibilityViewCheckResult}
+   * @return a {@code Matcher} for an {@code ViewHierarchyElementSupplier}
    */
-  public static Matcher<AccessibilityViewCheckResult> matchesElements(
+  public static Matcher<ViewHierarchyElementSupplier> matchesElements(
       final Matcher<? super ViewHierarchyElement> elementMatcher) {
-    return new TypeSafeMemberMatcher<AccessibilityViewCheckResult>("Element", elementMatcher) {
+    return new TypeSafeMemberMatcher<>("Element", elementMatcher) {
       @Override
-      public boolean matchesSafely(AccessibilityViewCheckResult result) {
+      public boolean matchesSafely(ViewHierarchyElementSupplier result) {
         ViewHierarchyElement element = result.getElement();
         return (element != null) && elementMatcher.matches(element);
       }
