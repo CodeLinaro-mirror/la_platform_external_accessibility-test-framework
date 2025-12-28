@@ -18,6 +18,7 @@ import static com.google.common.base.Preconditions.checkNotNull;
 
 import android.view.View;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
+import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElementSupplier;
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.Image;
 import com.google.common.annotations.VisibleForTesting;
 import java.util.Locale;
@@ -25,7 +26,8 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import org.checkerframework.dataflow.qual.Pure;
 
 /** Result generated when an accessibility check runs on a {@code View}. */
-public class AccessibilityViewCheckResult extends AccessibilityCheckResult {
+public class AccessibilityViewCheckResult extends AccessibilityCheckResult
+    implements ViewHierarchyElementSupplier {
 
   private final @Nullable ViewHierarchyElement element;
   private final @Nullable View view;
@@ -121,6 +123,7 @@ public class AccessibilityViewCheckResult extends AccessibilityCheckResult {
    * Returns the element to which the result applies, or {@code null} if the result does not apply
    * to a specific element or the element is not available.
    */
+  @Override
   public @Nullable ViewHierarchyElement getElement() {
     return element;
   }
