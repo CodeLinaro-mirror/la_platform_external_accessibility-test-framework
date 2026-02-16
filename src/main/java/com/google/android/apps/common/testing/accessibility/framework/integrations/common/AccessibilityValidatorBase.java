@@ -33,6 +33,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.hamcrest.Matcher;
 import org.jspecify.annotations.Nullable;
@@ -60,7 +61,7 @@ public abstract class AccessibilityValidatorBase<
   protected @Nullable AccessibilityCheckResultType throwExceptionFor = ERROR;
   protected AccessibilityCheckResultDescriptor resultDescriptor =
       new AccessibilityCheckResultDescriptor();
-  private @Nullable Matcher<? super C> suppressingMatcher = null;
+  private Supplier<@Nullable Matcher<? super C>> suppressingMatcherSupplier = () -> null;
   protected Parameters parameters = new Parameters();
 
   /**
@@ -228,14 +229,23 @@ public abstract class AccessibilityValidatorBase<
     return getThis();
   }
 
+  /**
+   * Specifies a matcher for results that should be suppressed. Any result that matches the matcher
+   * will not throw an error; it will instead emit a result of type {@code SUPPRESSED}.
+   *
+   * @param resultMatcherSupplier Supplies the matcher. This allows accessibility test rules to
+   *     provide per-test suppressions dynamically using composition.
+   */
   @CanIgnoreReturnValue
-  public S setSuppressingResultMatcher(@Nullable Matcher<? super C> resultMatcher) {
-    suppressingMatcher = resultMatcher;
+  public S setSuppressingResultMatcherSupplier(
+      Supplier<@Nullable Matcher<? super C>> resultMatcherSupplier) {
+    suppressingMatcherSupplier = resultMatcherSupplier;
+
     return getThis();
   }
 
   public @Nullable Matcher<? super C> getSuppressingResultMatcher() {
-    return suppressingMatcher;
+    return suppressingMatcherSupplier.get();
   }
 
   /**
