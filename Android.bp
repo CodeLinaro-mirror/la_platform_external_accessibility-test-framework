@@ -2,6 +2,7 @@ android_library {
     name: "aatf",
     srcs: [
         "src/main/java/**/*.java",
+        "src/main/java/**/*.kt",
     ],
     exclude_srcs: ["src/main/java/com/google/android/apps/common/testing/accessibility/framework/integrations/espresso/*"],
     // Use java resource because that's how StringManager finds the strings. It doesn't understand
@@ -10,8 +11,12 @@ android_library {
     visibility: ["//visibility:public"],
     static_libs: [
         "aatf-java-proto-lite",
+        "androidx.test.uiautomator_uiautomator",
+        "androidx.test.runner",
+        "androidx.test.rules",
         "jsoup",
         "guava",
+        "junit",
     ],
     libs: [
         "auto_value_annotations",
