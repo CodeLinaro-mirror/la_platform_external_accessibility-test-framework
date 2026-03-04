@@ -14,8 +14,8 @@
 
 package com.google.android.apps.common.testing.accessibility.framework.replacements;
 
+import androidx.annotation.Nullable;
 import org.checkerframework.checker.nullness.qual.EnsuresNonNullIf;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Used as a local replacement for Android's {@link android.text.TextUtils} */
 public class TextUtils {
@@ -55,5 +55,20 @@ public class TextUtils {
       }
     }
     return false;
+  }
+
+  /** See {@link android.text.TextUtils#join(CharSequence, Iterable)}. */
+  public static String join(CharSequence delimiter, Iterable<?> tokens) {
+    StringBuilder sb = new StringBuilder();
+    boolean firstTime = true;
+    for (Object token : tokens) {
+      if (firstTime) {
+        firstTime = false;
+      } else {
+        sb.append(delimiter);
+      }
+      sb.append(token);
+    }
+    return sb.toString();
   }
 }
