@@ -284,13 +284,17 @@ constructor(
    *
    * @param listener The listener to be called during [before()].
    */
-  private fun addOnBeforeListener(listener: Consumer<Description>): T {
+  fun addOnBeforeListener(listener: Consumer<Description>): T {
     beforeListeners.add(listener)
     return getThis()
   }
 
-  /** Removes a listener added with [addOnBeforeListener] */
-  private fun removeOnBeforeListener(listener: Consumer<Description>): T {
+  /**
+   * Removes a listener added with [addOnBeforeListener]
+   *
+   * @param listener The listener to be removed.
+   */
+  fun removeOnBeforeListener(listener: Consumer<Description>): T {
     beforeListeners.remove(listener)
     return getThis()
   }
