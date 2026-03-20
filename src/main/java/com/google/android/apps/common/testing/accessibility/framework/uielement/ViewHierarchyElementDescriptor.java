@@ -56,8 +56,8 @@ public class ViewHierarchyElementDescriptor {
     while (current != null) {
       ancestorElements.add(current);
 
-      // Only render the tree up to the first ancestor with a resource name, to save space.
-      if (!TextUtils.isEmpty(current.getResourceName())) {
+      // Only render the tree up to the first ancestor with an ID or tag, to save space.
+      if (!getAttributes(current, /* verbose= */ false).isEmpty()) {
         break;
       }
       current = current.getParentView();
@@ -86,22 +86,16 @@ public class ViewHierarchyElementDescriptor {
   }
 
   private String getDescription(ViewHierarchyElement element) {
-    List<String> attributes = getInterestingAttributes(element);
+    List<String> attributes = getAttributes(element, /* verbose= */ false);
     if (attributes.isEmpty()) {
-      Rect bounds = element.getBoundsInScreen();
-      if (!bounds.isEmpty()) {
-        attributes.add("with bounds: " + bounds.toShortString());
-      }
-
-      // If no other attributes worked, just show the ancestor tree as a last resort.
-      String ancestorTree = "with ancestors:\n" + getAncestorTree(element);
-      attributes.add(ancestorTree);
+      // If there's no ID or tag, show them as much info as possible, including the ancestor tree.
+      attributes = getAttributes(element, /* verbose= */ true);
     }
     return getNameWithAttributes(element, attributes);
   }
 
   private String getSimpleName(ViewHierarchyElement element) {
-    return getNameWithAttributes(element, getInterestingAttributes(element));
+    return getNameWithAttributes(element, getAttributes(element, /* verbose= */ false));
   }
 
   private String getNameWithAttributes(ViewHierarchyElement element, List<String> attributes) {
@@ -109,13 +103,22 @@ public class ViewHierarchyElementDescriptor {
         element.getClassName() == null ? "Unknown" : element.getClassName().toString();
 
     if (!attributes.isEmpty()) {
-      return className + "[" + TextUtils.join(" ", attributes) + "]";
+      return className + "[" + TextUtils.join("\n  ", attributes) + "]";
     }
 
     return className + "[?]";
   }
 
-  private List<String> getInterestingAttributes(ViewHierarchyElement element) {
+  /**
+   * Returns a list of attributes for the given {@link ViewHierarchyElement}.
+   *
+   * @param element the {@link ViewHierarchyElement} to describe
+   * @param verbose if true, includes verbose attributes (text fields, bounds, ancestor tree). If
+   *     false, only includes definitive attributes that can uniquely identify the element (id or
+   *     test tag)
+   * @return a list of attributes for the given {@link ViewHierarchyElement}
+   */
+  private List<String> getAttributes(ViewHierarchyElement element, boolean verbose) {
     List<String> attributes = new ArrayList<>();
     String resourceName = element.getResourceName();
     if (!TextUtils.isEmpty(resourceName)) {
@@ -129,21 +132,31 @@ public class ViewHierarchyElementDescriptor {
       return attributes;
     }
 
+    if (!verbose) {
+      return attributes;
+    }
+
     CharSequence text = element.getText();
     if (!TextUtils.isEmpty(text)) {
       attributes.add("with text: \"" + ellipsizeEnd(text) + "\"");
-      return attributes;
     }
     CharSequence hint = element.getHintText();
     if (!TextUtils.isEmpty(hint)) {
       attributes.add("with hint: \"" + ellipsizeEnd(hint) + "\"");
-      return attributes;
     }
     CharSequence contentDescription = element.getContentDescription();
     if (!TextUtils.isEmpty(contentDescription)) {
       attributes.add("with contentDescription: \"" + ellipsizeEnd(contentDescription) + "\"");
-      return attributes;
     }
+
+    Rect bounds = element.getBoundsInScreen();
+    if (!bounds.isEmpty()) {
+      attributes.add("with bounds: " + bounds.toShortString());
+    }
+
+    // Always show the ancestor tree if there's no ID.
+    String ancestorTree = "with ancestors:\n" + getAncestorTree(element);
+    attributes.add(ancestorTree);
 
     return attributes;
   }
