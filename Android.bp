@@ -1,3 +1,7 @@
+package {
+    default_visibility: ["//visibility:private"],
+}
+
 android_library {
     name: "aatf",
     srcs: [
@@ -8,7 +12,13 @@ android_library {
     // Use java resource because that's how StringManager finds the strings. It doesn't understand
     // APK resources.arsc files.
     java_resource_dirs: ["src/main/resources/"],
-    visibility: ["//visibility:public"],
+    visibility: [
+        "//frameworks/base/services/accessibility/java/com/android/server/accessibility/a11ychecker",
+        "//frameworks/base/services/tests/servicestests",
+        "//platform_testing/libraries/uiautomator-accessibility",
+        "//prebuilts/misc/common/androidx-test",
+        "//vendor:__subpackages__",
+    ],
     sdk_version: "current",
     min_sdk_version: "23",
     static_libs: [
