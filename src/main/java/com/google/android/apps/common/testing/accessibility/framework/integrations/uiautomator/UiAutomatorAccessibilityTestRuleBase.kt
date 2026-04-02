@@ -79,12 +79,12 @@ constructor(
   private val beforeListeners: MutableList<Consumer<Description>> = mutableListOf()
 
   /**
-   * If true, all accessibility checks will be disabled, even ones run manually via [runChecks]. Use
-   * this to disable checks for certain tests where accessibility checking is problematic such as
-   * during benchmark tests.
+   * When set to `false`, all accessibility checking will be disabled, even if there are explicit
+   * calls to [runChecks()]. Use this to disable checks for certain tests where accessibility
+   * checking is problematic such as during benchmark tests.
    *
-   * Do not use this method to disable tests that have real failing checks. Use
-   * [AccessibilityNodeInfoValidator#suppressingResultMatcher] instead.
+   * Do not use this property to disable tests that have real failing checks. Instead, use
+   * [AccessibilityNodeInfoValidator#suppressingResultMatcher].
    *
    * This can be set at any time during a test and is thread-safe.
    */
