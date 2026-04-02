@@ -88,7 +88,6 @@ class AccessibilityNodeInfoExtraDataExtractor {
   }
 
   @VisibleForTesting
-  @RequiresApi(VERSION_CODES.O)
   ImmutableList<Rect> getTextCharacterLocations(
       TextView textView, @Nullable Integer characterLocationArgMaxLength) {
     return (obtainCharacterLocations && (VERSION.SDK_INT >= VERSION_CODES.O))
@@ -229,14 +228,19 @@ class AccessibilityNodeInfoExtraDataExtractor {
   }
 
   /**
-   * Calls AccessibilityNodeInfo#refreshWithExtraData(String, Bundle), but handles any thrown
-   * IllegalStateException if this code is being run in a Robolectric test. refreshWithExtraData
-   * throws an IllegalStateException when it is called on a sealed instance.
+   * Calls AccessibilityNodeInfo#refreshWithExtraData(String, Bundle) if {@code fromInfo} supports
+   * {@code extraDataKey}, and handles any thrown IllegalStateException if this code is being run in
+   * a Robolectric test. refreshWithExtraData throws an IllegalStateException when it is called on a
+   * sealed instance.
    *
    * @return {@code true} iff the refresh succeeded.
    */
   private static boolean safeRefreshWithExtraData(
       AccessibilityNodeInfo fromInfo, String extraDataKey, Bundle args) {
+    if ((VERSION.SDK_INT >= VERSION_CODES.O)
+        && !fromInfo.getAvailableExtraData().contains(extraDataKey)) {
+      return false;
+    }
     try {
       return fromInfo.refreshWithExtraData(extraDataKey, args);
     } catch (IllegalStateException e) {
