@@ -5,7 +5,8 @@ java_library_static {
         type: "lite",
         canonical_path_from_root: false,
     },
+    sdk_version: "current",
     srcs: [
-        "**/*.proto"
+        "**/*.proto",
     ],
 }
