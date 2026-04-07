@@ -7,10 +7,7 @@
     name="result_message_not_important_for_accessibility">This item was not found to be important for accessibility.</string>
 
   <string description="The result message of a check describing that this view (UI element) does not have any text set for the android contentDescription attribute. [CHAR LIMIT=NONE]"
-    name="result_message_no_content_desc">This item has no <xliff:g example="android:contentDescription" id="content_description_attr">&lt;tt&gt;android:contentDescription&lt;/tt&gt;</xliff:g>.</string>
-
-  <string description="The result message of a check describing that this view (UI element) does not have any text set for the android contentDescription attribute. [CHAR LIMIT=NONE]"
-    name="result_message_no_content_desc_generic">This item has no content description.</string>
+    name="result_message_no_content_desc">This item has no <xliff:g example="contentDescription" id="content_description_attr">&lt;tt&gt;contentDescription&lt;/tt&gt;</xliff:g>.</string>
 
   <string description="The result message of a check describing that this view (UI element) is not currently visible to the user. [CHAR LIMIT=NONE]"
     name="result_message_not_visible">This item is not visible.</string>
@@ -32,6 +29,12 @@
 
   <string description="The result message of a check describing that the screenshot of a view (UI element) has a uniform color. [CHAR LIMIT=NONE]"
     name="result_message_screencapture_uniform_color">Screen capture has a uniform color.</string>
+
+  <string description="The result message of a check when a UI element is obscured by other on-screen content. [CHAR LIMIT=NONE]"
+    name="result_message_obscured_by_other_content">This item is obscured by other on-screen content.</string>
+
+  <string description="The result message of a check when a UI element is not opaque. [CHAR LIMIT=NONE]"
+    name="result_message_not_opaque">This item is not opaque.</string>
 
   <string description="Describes a UI element that is clickable [CHAR LIMIT=NONE]"
     name="clickable">clickable</string>
@@ -55,6 +58,115 @@
 
   <string description="The result message of a check describing that views should use the android concept of a 'URLSpan' instead of a 'ClickableSpan', for improved accessibility. [CHAR LIMIT=NONE]"
     name="result_message_urlspan_not_clickablespan">This item should use a <xliff:g example="URLSpan" id="url_span_class">&lt;tt&gt;URLSpan&lt;/tt&gt;</xliff:g> in place of a <xliff:g example="ClickableSpan" id="clickable_span_class">&lt;tt&gt;ClickableSpan&lt;/tt&gt;</xliff:g>.</string>
+
+  <!-- Result message strings that are used the ConsistentActionsCheck -->
+
+  <string description="The title of a check describing that a node's boolean properties should be consistent with its action list"
+      name="check_title_consistent_actions">Consistent actions</string>
+
+  <string name="result_message_node_info_unavailable"
+      description="The result message when node info is unavailable for an element">
+    Accessibility node info is not available for this element.
+  </string>
+
+  <string name="result_short_message_consistent_actions"
+      description="The result short message when an node accessor method returns a value that is not consistent with the node's action list">
+    Mismatch between return of this node's <xliff:g example="isClickable()"
+      id="boolean_method_string">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g> method and its action list.
+  </string>
+  &lt;tt&gt;
+  <string name="result_message_add_action"
+      description="The result message when an node accessor method returns true but the corresponding accessibility action is not present in the node's action list">
+    This node\'s <xliff:g example="isClickable()" id="boolean_accessor_string">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g> method returns true, but the action list does not contain <xliff:g example="ACTION_CLICK" id="accessibility_action_string">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>. Consider adding &lt;tt&gt;%1$s&lt;/tt&gt; to the action list or ensure <xliff:g>&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g> returns false.
+  </string>
+
+  <string name="result_message_remove_action"
+      description="The result message when an accessibility action is present in the action list but the corresponding accessor node method returns false">
+    This node\'s action list contains <xliff:g example="ACTION_CLICK" id="accessibility_action_string">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>, but its <xliff:g example="isClickable()" id="boolean_accessor_string">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g> method returns false. Consider removing &lt;tt&gt;%1$s&lt;/tt&gt; from the action list or ensure <xliff:g>&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g> returns true.
+  </string>
+
+  <!-- Result message strings that are used by CollectionInfoCheck -->
+  <string description="The title of a check describing that views that are collections should contain collection information."
+      name="check_title_collection_info">Collection information</string>
+
+  <string description="The result of a check describing that a view is not a collection."
+      name="result_message_not_a_collection">This element is not a collection.</string>
+
+  <string description="The result message of a check describing that a view's collection information is unavailable"
+      name="result_message_collection_info_unavailable">Collection information is unavailable for this element.</string>
+
+  <string description="The result message of a check describing that a view that is a collection is missing collection information"
+      name="result_message_collection_info_expected_but_missing">Collection information may be missing from this element.</string>
+
+  <string name="result_message_collection_info_with_negative_row_count"
+      description="The result of check where the collection info is present but the row count is negative">
+    This item exposes collection information with a negative row count, which may be invalid.
+  </string>
+
+  <string
+      name="result_message_collection_info_with_negative_column_count"
+      description="The result of check where the collection info is present but the column count is negative">
+    This item exposes collection information with a negative column count, which may be invalid.
+  </string>
+
+  <string
+      name="result_message_collection_info_zero_row_count_for_non_empty_collection"
+      description="The result of check where the collection is not empty but the row count is zero">
+    This item exposes collection information where the row count is zero, which may be invalid.
+  </string>
+
+  <string
+      name="result_message_collection_info_zero_column_count_for_non_empty_collection"
+      description="The result of check where the collection is not empty but the column count is zero">
+    This item exposes collection information where the column count is zero, which may be invalid.
+  </string>
+
+  <!-- Result message strings that are used by RangeInfoCheck -->
+  <string description="The title of a check describing that views that span a range of values should contain range information."
+      name="check_title_range_info">Range information</string>
+
+  <string description="The result of a check describing that a view does not define a range of values and is not expected to do so."
+      name="result_message_range_info_not_expected">This element is not expected to define range information.</string>
+
+  <string description="The result message of a check describing that a view's range information is unavailable"
+      name="result_message_range_info_unavailable">Range information is unavailable for this element.</string>
+
+  <string description="The result message of a check describing that a view that is expected to define a range is missing range information."
+      name="result_message_range_info_expected_but_missing">Range information may be missing from this element.</string>
+
+  <string
+      name="result_message_range_info_missing_action"
+      description="The result message of check describing a view that may be missing an accessibility action"><xliff:g example="ACTION_SCROLL_FORWARD" id="missing_action">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g> may be expected.
+  </string>
+
+  <string
+      name="result_message_range_info_extraneous_action"
+      description="The result message of check describing a view that has an extraneous accessibility action"><xliff:g example="ACTION_SCROLL_FORWARD" id="extraneous_action">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g> may have been extraneously added.
+  </string>
+
+  <!-- Result message strings that are used by ActionListCheck -->
+  <string description="The title of a check verifying that button widgets have expected accessibility actions."
+      name="check_title_action_list">Action list</string>
+
+  <string
+      name="result_message_classname_not_handled"
+      description="The result of a check describing that a classname is not processed in the this check.">This element is not processed in this check.
+  </string>
+
+  <string name="result_message_not_actionable"
+      description="The result of a check that an element may not support click, long-click, or context-click actions">
+    It is expected that the element should be clickable, long-clickable, or context-clickable.
+  </string>
+
+  <string name="result_message_actionable_when_not_enabled"
+      description="The result of a check where an element is not enabled but supports click, long-click or context-click actions">
+    It is expected that this element should not have action <xliff:g example="ACTION_CLICK">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g> when not enabled.
+  </string>
+
+  <string name="result_message_missing_action"
+      description="The result of a check where an element is missing an expected action">
+    It is expected that this element should have action <xliff:g example="ACTION_CLICK">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>, which is missing.
+  </string>
 
   <!-- Result message strings that are used by DuplicateClickableBoundsCheck -->
 
@@ -104,8 +216,8 @@
   <string description="The title of a check describing that this editable view (UI element) should not populate its 'android:contentDescription' attribute. [CHAR LIMIT=50]"
     name="check_title_editable_content_desc">Editable item label</string>
 
-  <string description="The result message of a check describing that this editable view (UI element) should not populate its 'android:contentDescription' attribute. [CHAR LIMIT=NONE]"
-    name="result_message_editable_textview_content_desc">This editable <xliff:g example="TextView" id="text_view_class">&lt;tt&gt;TextView&lt;/tt&gt;</xliff:g> has an <xliff:g example="android:contentDescription" id="content_description_tag">&lt;tt&gt;android:contentDescription&lt;/tt&gt;</xliff:g>. A screen reader may read this attribute instead of the editable content when the user is navigating.</string>
+  <string description="The result message of a check describing that this editable view (UI element) should not populate its 'contentDescription' attribute. [CHAR LIMIT=NONE]"
+    name="result_message_editable_textview_content_desc">This editable <xliff:g example="TextView" id="text_view_class">&lt;tt&gt;TextView&lt;/tt&gt;</xliff:g> has a <xliff:g example="contentDescription" id="content_description_tag">&lt;tt&gt;contentDescription&lt;/tt&gt;</xliff:g>. A screen reader may read this attribute instead of the editable content when the user is navigating.</string>
 
   <string description="The result message of a check describing that this view (UI element) does not contain editable text content. [CHAR LIMIT=NONE]"
     name="result_message_not_editable_textview">This item is not an editable <xliff:g example="TextView" id="text_view_class">&lt;tt&gt;TextView&lt;/tt&gt;</xliff:g>.</string>
@@ -141,45 +253,25 @@
   <string description="The result message of a check describing that this check can only be run in English locales. [CHAR LIMIT=NONE]"
     name="result_message_english_locale_only">This check only runs on devices with locales set to English.</string>
 
-  <string description="The brief result message of a check describing that this view (UI element) has redundant or unnecessary text within its 'android:contentDescription' attribute. [CHAR LIMIT=NONE]"
-    name="result_message_brief_content_desc_contains_redundant_word">This item\'s <xliff:g example="android:contentDescription" id="content_description_attr">&lt;tt&gt;android:contentDescription&lt;/tt&gt;</xliff:g> might contain unnecessary text.</string>
-
-  <string description="The brief result message of a check describing that this view (UI element) has redundant or unnecessary text within its content description. [CHAR LIMIT=NONE]"
-    name="result_message_brief_content_desc_contains_redundant_word_generic">This item\'s content description might contain unnecessary text.</string>
+  <string description="The brief result message of a check describing that this view (UI element) has redundant or unnecessary text within its 'contentDescription' attribute. [CHAR LIMIT=NONE]"
+    name="result_message_brief_content_desc_contains_redundant_word">This item\'s <xliff:g example="contentDescription" id="content_description_attr">&lt;tt&gt;contentDescription&lt;/tt&gt;</xliff:g> might contain unnecessary text.</string>
 
   <string description="The result message of a check stating that a description of a view (UI element) ends with that view's type (ex: a view of type Button whose 'android:contentDescription' is 'Save button'). [CHAR LIMIT=NONE]"
     name="result_message_content_desc_ends_with_view_type">This item\'s <xliff:g example="android:contentDescription" id="content_description_attr">&lt;tt&gt;android:contentDescription&lt;/tt&gt;</xliff:g>, \"<xliff:g example="Save button" id="content_desc">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\" ends with the item\'s type.</string>
 
-  <string description="The result message of a check stating that a description of a view (UI element) has redundant or unnecessary text (ex: a view of type Button whose 'android:contentDescription' is 'Save button'). [CHAR LIMIT=NONE]"
-    name="result_message_content_desc_contains_redundant_word">This item\'s <xliff:g example="android:contentDescription" id="content_description_attr">&lt;tt&gt;android:contentDescription&lt;/tt&gt;</xliff:g>, \"<xliff:g example="Save button" id="content_desc">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\" contains the item type \"<xliff:g example="button" id="item_type">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".</string>
+  <string description="The result message of a check stating that a description of a view (UI element) has redundant or unnecessary text (ex: a view of type Button whose 'contentDescription' is 'Save button'). [CHAR LIMIT=NONE]"
+    name="result_message_content_desc_contains_redundant_word">This item\'s <xliff:g example="contentDescription" id="content_description_attr">&lt;tt&gt;contentDescription&lt;/tt&gt;</xliff:g>, \"<xliff:g example="Save button" id="content_desc">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\" contains the item type \"<xliff:g example="button" id="item_type">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".</string>
 
-  <string description="The result message of a check stating that a description of a view (UI element) has redundant or unnecessary text (ex: a view of type Button whose content description is 'Save button'). [CHAR LIMIT=NONE]"
-    name="result_message_content_desc_contains_redundant_word_generic">This item\'s content description, \"<xliff:g example="Save button" id="content_desc">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\" contains the item type \"<xliff:g example="button" id="item_type">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".</string>
-
-  <string description="The result message of a check stating that a description of a view (UI element) might specify an available action within its 'android:contentDescription' attribute. [CHAR LIMIT=NONE]"
+  <string description="The result message of a check stating that a description of a view (UI element) might specify an available action within its 'contentDescription' attribute. [CHAR LIMIT=NONE]"
     name="result_message_content_desc_contains_action">
-    This item\'s <xliff:g example="android:contentDescription" id="content_description_attr">&lt;tt&gt;android:contentDescription&lt;/tt&gt;</xliff:g>,
+    This item\'s <xliff:g example="contentDescription" id="content_description_attr">&lt;tt&gt;contentDescription&lt;/tt&gt;</xliff:g>,
     \"<xliff:g example="Tap to send" id="content_desc">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\",
     contains the action \"<xliff:g example="tap" id="item_action">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".
   </string>
 
-  <string description="The result message of a check stating that a description of a view (UI element) might specify an available action within its content description. [CHAR LIMIT=NONE]"
-    name="result_message_content_desc_contains_action_generic">
-    This item\'s content description,
-    \"<xliff:g example="Tap to send" id="content_desc">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\",
-    contains the action \"<xliff:g example="tap" id="item_action">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".
-  </string>
-
-  <string description="The result message of a check stating that a description of a view (UI element) might specify an element state within its 'android:contentDescription' attribute. [CHAR LIMIT=NONE]"
+  <string description="The result message of a check stating that a description of a view (UI element) might specify an element state within its 'contentDescription' attribute. [CHAR LIMIT=NONE]"
     name="result_message_content_desc_contains_state">
-    This item\'s <xliff:g example="android:contentDescription" id="content_description_attr">&lt;tt&gt;android:contentDescription&lt;/tt&gt;</xliff:g>,
-    \"<xliff:g example="Rush delivery selected" id="content_desc">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\",
-    contains the state \"<xliff:g example="selected" id="item_state">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".
-  </string>
-
-  <string description="The result message of a check stating that a description of a view (UI element) might specify an element state within its content description. [CHAR LIMIT=NONE]"
-    name="result_message_content_desc_contains_state_generic">
-    This item\'s content description,
+    This item\'s <xliff:g example="contentDescription" id="content_description_attr">&lt;tt&gt;contentDescription&lt;/tt&gt;</xliff:g>,
     \"<xliff:g example="Rush delivery selected" id="content_desc">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\",
     contains the state \"<xliff:g example="selected" id="item_state">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".
   </string>
@@ -417,27 +509,6 @@
   <string description="The brief result message describing an inappropriate word being used. [CHAR LIMIT=NONE]"
       name="result_message_brief_banned_word">Consider removing inappropriate words from this item\'s text</string>
 
-  <!-- Message strings used by TextStyleCheck -->
-  <string description="The title of a check on the styling of text. [CHAR LIMIT=50]"
-      name="check_title_text_style">Text Style</string>
-
-  <string description="The full result message if text uses italic style. [CHAR LIMIT=NONE]"
-      name="result_message_styled_text">This item may use <xliff:g example="italic" id="style_info">%1$s</xliff:g> font for a long passage of text. Consider removing the style from the font to improve readability.</string>
-
-  <string description="The brief message describing that using bold typeface is ideal. [CHAR LIMIT=NONE]"
-      name="result_message_brief_styled_text">Consider removing <xliff:g example="italic" id="style_info">%1$s</xliff:g> styling on longer passages of text.</string>
-
-  <string description="Describes italic text styling. [CHAR LIMIT=NONE]"
-      name="italic_text">italic</string>
-
-  <string description="Describes underlined text styling. [CHAR LIMIT=NONE]"
-      name="underline_text">underline</string>
-
-  <string description="Describes text with both italic and underlined styling. [CHAR LIMIT=NONE]"
-      name="italic_underline_text">italic and underline</string>
-
-  <string description="The message if this check was unable to get typeface info for a TextView. [CHAR LIMIT=NONE]"
-      name="result_message_no_typeface_info">This item\'s typeface could not be determined.</string>
   <!-- Result message strings that are used by LinkPurposeUnclearCheck -->
 
   <string description="The title of a check on link text. [CHAR LIMIT=50]"
@@ -448,20 +519,6 @@
 
   <string description="The result message of a check describing that link text is not descriptive. [CHAR LIMIT=NONE]"
     name="result_message_link_text_not_descriptive">The link text \"<xliff:g example="This is an arbitrary string." id="link_text">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\" may not independently convey the link\'s purpose.</string>
-
-  <!-- Message strings that are used by ReadingScoreCheck -->
-
-  <string description="The title of a check used to determine readability of text based on reading score. [CHAR LIMIT=50]"
-      name="check_title_reading_score">Readability</string>
-
-  <string description="The full result message if text has a low readability score. [CHAR LIMIT=NONE]"
-      name="result_message_low_reading_score">This item\'s text has an approximate readability score of <xliff:g example="32" id="text_reading_score">%1$.0f</xliff:g>, which is lower than the recommended score of <xliff:g example="70" id="target_reading_score">%2$.0f</xliff:g>. Consider using simpler words or sentences to make the text easier to read.</string>
-
-  <string description="The brief result message if text has a low readability score. [CHAR LIMIT=NONE]"
-      name="result_message_brief_low_reading_score">This text may have a low readability score.</string>
-
-  <string description="The result message if text is too short to run a check on. [CHAR LIMIT=NONE]"
-      name="result_message_short_text">This item\'s text is too short to be evaluated.</string>
 
   <!-- Result message string that are used by ElementExposedCheck -->
   <string description="The result message indicating that the user must provide more information to determine if all UI elements within a view hierarchy are exposed properly to accessibility services. [CHAR LIMIT=NONE]"
@@ -561,6 +618,31 @@
       name="result_message_fixed_size_text_with_scaled_text_compose">
     Consider modifying the size modifiers using <xliff:g example="sizeIn" id="size_constraint_modifier">&lt;tt&gt;sizeIn&lt;/tt&gt;</xliff:g> to allow for text expansion.</string>
 
+  <!-- Message strings that are used by MatchingTextCheck -->
+
+  <string description="The title of a check for visual text matching accessibility labels. [CHAR LIMIT=50]"
+      name="check_title_matching_text">Matching Text</string>
+
+  <string description="The result message of a check describing that the view (UI element) is not a control. [CHAR LIMIT=NONE]"
+      name="result_message_not_a_control">
+    This item is not a control.
+  </string>
+
+  <string description="The result message of a check describing that the view (UI element) has no text. [CHAR LIMIT=NONE]"
+      name="result_message_no_text">
+    This item has no text.
+  </string>
+
+  <string description="The result message of a check describing that an item's accessibility label does not contain its visible text. [CHAR LIMIT=NONE]"
+      name="result_message_content_description_does_not_contain_visible_text">
+    This item\'s <xliff:g example="contentDescription" id="content_description_attr">&lt;tt&gt;contentDescription&lt;/tt&gt;</xliff:g> \"<xliff:g id="content_description" example="Save button">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\" does not contain its visible text \"<xliff:g id="visible_text" example="Save">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".
+  </string>
+
+  <string description="The result message of a check describing that an item's accessibility label does not start with its visible text. [CHAR LIMIT=NONE]"
+      name="result_message_content_description_does_not_start_with_visible_text">
+    This item\'s <xliff:g example="contentDescription" id="content_description_attr">&lt;tt&gt;contentDescription&lt;/tt&gt;</xliff:g> \"<xliff:g id="content_description" example="Say Hello">&lt;tt&gt;%1$s&lt;/tt&gt;</xliff:g>\" does not start with its visible text \"<xliff:g id="visible_text" example="Hello">&lt;tt&gt;%2$s&lt;/tt&gt;</xliff:g>\".
+  </string>
+
   <!-- Message strings that are used by UnexposedTextCheck -->
 
   <string description="The title of a check describing that an item's accessibility label does not include its visible text. [CHAR LIMIT=50]"
@@ -598,6 +680,9 @@
 
   <string description="The result message of a check describing an OCR result detected a single character without corresponding text rendered on screen. [CHAR LIMIT=NONE]"
       name="result_message_single_ocr_character_without_text">An OCR result with a single character was detected, but no text exists at that location.</string>
+
+  <string description="The result message of a check describing this check is not run because the hierarchy is compressed. [CHAR LIMIT=NONE]"
+      name="result_message_run_on_compressed_hierarchy">This appears to be a compressed hierarchy.</string>
 
   <!-- Question message string that are used by ElementExposedQuestionHandler -->
   <string description="The question message for question of if there are unexposed elements in a view [CHAR LIMIT=NONE]"

@@ -24,6 +24,7 @@ import com.google.android.apps.common.testing.accessibility.framework.checks.Dup
 import com.google.android.apps.common.testing.accessibility.framework.checks.EditableContentDescCheck;
 import com.google.android.apps.common.testing.accessibility.framework.checks.ImageContrastCheck;
 import com.google.android.apps.common.testing.accessibility.framework.checks.LinkPurposeUnclearCheck;
+import com.google.android.apps.common.testing.accessibility.framework.checks.MatchingTextCheck;
 import com.google.android.apps.common.testing.accessibility.framework.checks.RedundantDescriptionCheck;
 import com.google.android.apps.common.testing.accessibility.framework.checks.SpeakableTextPresentCheck;
 import com.google.android.apps.common.testing.accessibility.framework.checks.TextContrastCheck;
@@ -84,6 +85,7 @@ public enum AccessibilityCheckPreset {
               .put(LinkPurposeUnclearCheck.class, new LinkPurposeUnclearCheck())
               .put(TextSizeCheck.class, new TextSizeCheck())
               .put(UnexposedTextCheck.class, new UnexposedTextCheck())
+              .put(MatchingTextCheck.class, new MatchingTextCheck())
               .build();
 
   private static final ImmutableMap<String, AccessibilityHierarchyCheck>
@@ -167,6 +169,7 @@ public enum AccessibilityCheckPreset {
     }
 
     checks.add(CLASS_TO_HIERARCHY_CHECK.get(UnexposedTextCheck.class));
+    checks.add(CLASS_TO_HIERARCHY_CHECK.get(MatchingTextCheck.class));
     if (preset == PRERELEASE) {
       return checks.build();
     }
