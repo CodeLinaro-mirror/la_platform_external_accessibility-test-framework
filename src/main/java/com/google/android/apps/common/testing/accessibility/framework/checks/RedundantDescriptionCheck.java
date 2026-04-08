@@ -230,34 +230,33 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
 
     // Metadata will have been set for these result IDs.
     checkNotNull(metadata);
-    switch (resultId) {
-      case RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE:
-        return String.format(
-            locale,
-            StringManager.getString(
-                locale, "result_message_content_desc_contains_redundant_word_generic"),
-            metadata.getString(KEY_CONTENT_DESCRIPTION),
-            metadata.getString(KEY_REDUNDANT_WORD));
-      case RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_content_desc_ends_with_view_type"),
-            metadata.getString(KEY_CONTENT_DESCRIPTION));
-      case RESULT_ID_CONTENT_DESC_CONTAINS_STATE:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_content_desc_contains_state_generic"),
-            metadata.getString(KEY_CONTENT_DESCRIPTION),
-            metadata.getString(KEY_REDUNDANT_WORD));
-      case RESULT_ID_CONTENT_DESC_CONTAINS_ACTION:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_content_desc_contains_action_generic"),
-            metadata.getString(KEY_CONTENT_DESCRIPTION),
-            metadata.getString(KEY_REDUNDANT_WORD));
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE ->
+          String.format(
+              locale,
+              StringManager.getString(
+                  locale, "result_message_content_desc_contains_redundant_word"),
+              metadata.getString(KEY_CONTENT_DESCRIPTION),
+              metadata.getString(KEY_REDUNDANT_WORD));
+      case RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_content_desc_ends_with_view_type"),
+              metadata.getString(KEY_CONTENT_DESCRIPTION));
+      case RESULT_ID_CONTENT_DESC_CONTAINS_STATE ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_content_desc_contains_state"),
+              metadata.getString(KEY_CONTENT_DESCRIPTION),
+              metadata.getString(KEY_REDUNDANT_WORD));
+      case RESULT_ID_CONTENT_DESC_CONTAINS_ACTION ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_content_desc_contains_action"),
+              metadata.getString(KEY_CONTENT_DESCRIPTION),
+              metadata.getString(KEY_REDUNDANT_WORD));
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   @Override
@@ -268,16 +267,15 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
       return generated;
     }
 
-    switch (resultId) {
-      case RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE:
-      case RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE:
-      case RESULT_ID_CONTENT_DESC_CONTAINS_STATE:
-      case RESULT_ID_CONTENT_DESC_CONTAINS_ACTION:
-        return StringManager.getString(
-            locale, "result_message_brief_content_desc_contains_redundant_word_generic");
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE,
+          RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE,
+          RESULT_ID_CONTENT_DESC_CONTAINS_STATE,
+          RESULT_ID_CONTENT_DESC_CONTAINS_ACTION ->
+          StringManager.getString(
+              locale, "result_message_brief_content_desc_contains_redundant_word");
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   @Override
@@ -298,17 +296,15 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
   }
 
   private static @Nullable String generateMessageForResultId(Locale locale, int resultId) {
-    switch (resultId) {
-      case RESULT_ID_NOT_VISIBLE:
-        return StringManager.getString(locale, "result_message_not_visible");
-      case RESULT_ID_ENGLISH_LOCALE_ONLY:
-        return StringManager.getString(locale, "result_message_english_locale_only");
-      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY:
-        return StringManager.getString(locale, "result_message_not_important_for_accessibility");
-      case RESULT_ID_NO_CONTENT_DESC:
-        return StringManager.getString(locale, "result_message_no_content_desc_generic");
-      default:
-        return null;
-    }
+    return switch (resultId) {
+      case RESULT_ID_NOT_VISIBLE -> StringManager.getString(locale, "result_message_not_visible");
+      case RESULT_ID_ENGLISH_LOCALE_ONLY ->
+          StringManager.getString(locale, "result_message_english_locale_only");
+      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY ->
+          StringManager.getString(locale, "result_message_not_important_for_accessibility");
+      case RESULT_ID_NO_CONTENT_DESC ->
+          StringManager.getString(locale, "result_message_no_content_desc");
+      default -> null;
+    };
   }
 }
