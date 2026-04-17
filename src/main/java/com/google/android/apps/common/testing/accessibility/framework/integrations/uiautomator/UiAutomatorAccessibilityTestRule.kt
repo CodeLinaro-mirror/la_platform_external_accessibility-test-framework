@@ -24,6 +24,7 @@ import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiAccessibilityValidator
 import androidx.test.uiautomator.UiDevice
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.AccessibilityCheckException
@@ -52,7 +53,7 @@ import org.junit.runners.model.Statement
  * @property T The subtype of [UiAutomatorAccessibilityTestRule] that is being used, for fluent
  *   chaining of the configuration methods.
  */
- // TODO: b/500797221 - Make this a concrete class suitable for 3P use.
+// TODO: b/500797221 - Make this a concrete class suitable for 3P use.
 abstract class UiAutomatorAccessibilityTestRule<T : UiAutomatorAccessibilityTestRule<T>>
 constructor(
   val checkOnPaused: Boolean,
@@ -71,6 +72,8 @@ constructor(
    */
   val validator: AccessibilityNodeInfoValidator =
     AccessibilityNodeInfoValidator(InstrumentationRegistry.getInstrumentation().targetContext)
+      // TODO: b/469080565 - Use preset default once MatchingTextCheck has been promoted to LATEST.
+      .setCheckPreset(AccessibilityCheckPreset.PRERELEASE)
       .setSuppressingResultMatcherSupplier(suppressor::getMatcher)
       .setScreenshotCapturer {
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).takeScreenshot()
@@ -162,8 +165,8 @@ constructor(
   }
 
   /**
-   * Returns the subtype of [UiAutomatorAccessibilityTestRule] that is being used. This is used
-   * for fluent chaining of the configuration methods.
+   * Returns the subtype of [UiAutomatorAccessibilityTestRule] that is being used. This is used for
+   * fluent chaining of the configuration methods.
    */
   protected abstract fun getThis(): T
 
