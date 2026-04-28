@@ -17,16 +17,22 @@ import android.os.Parcelable;
 import android.util.Size;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Rect;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.TextUtils;
-import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.util.Objects;
 
 /** Extracts extra data from the View associated with an {@link AccessibilityNodeInfo}. */
-class AccessibilityNodeInfoExtraDataExtractor {
+public class AccessibilityNodeInfoExtraDataExtractor {
+  /** The value of color properties when they are not set. */
+  private static final int UNDEFINED_COLOR = 0;
+
+  /** The value of some properties (ex. text size or alphawhen they are not set. */
+  private static final float UNDEFINED_VALUE = -1;
 
   /**
    * See
@@ -38,7 +44,7 @@ class AccessibilityNodeInfoExtraDataExtractor {
   @VisibleForTesting final boolean obtainRenderingInfo;
 
   /** The maximum allowed length of the requested text location data. */
-  private final @Nullable Integer characterLocationArgMaxLength;
+  @Nullable private final Integer characterLocationArgMaxLength;
 
   /**
    * @param obtainCharacterLocations whether character locations are desired
@@ -46,7 +52,7 @@ class AccessibilityNodeInfoExtraDataExtractor {
    * @param characterLocationArgMaxLength The maximum allowed length of the requested text location
    *     data
    */
-  AccessibilityNodeInfoExtraDataExtractor(
+  public AccessibilityNodeInfoExtraDataExtractor(
       boolean obtainCharacterLocations,
       boolean obtainRenderingInfo,
       @Nullable Integer characterLocationArgMaxLength) {
@@ -55,7 +61,7 @@ class AccessibilityNodeInfoExtraDataExtractor {
     this.characterLocationArgMaxLength = characterLocationArgMaxLength;
   }
 
-  ExtraData getExtraData(AccessibilityNodeInfo fromInfo) {
+  public ExtraData getExtraData(AccessibilityNodeInfo fromInfo) {
     ExtraData extraData = new ExtraData();
 
     if (obtainCharacterLocations && (VERSION.SDK_INT >= VERSION_CODES.O)) {
@@ -69,26 +75,22 @@ class AccessibilityNodeInfoExtraDataExtractor {
     if (VERSION.SDK_INT >= VERSION_CODES.O) {
       fetchTestTag(fromInfo, extraData);
     }
-
     return extraData;
   }
 
   /**
-   * Retrieves text character locations for the {@code TextView}'s text.
+   * Gets the locations of each visible text character for the {@code TextView}'s text.
    *
-   * <p>Returns an empty list if the text is {@code null} or an empty string, or if the character
-   * locations are not available. Limits the size of the result if the constructor was given a
-   * non-null value for characterLocationArgMaxLength.
-   *
-   * @param textView A {@code TextView} which may have a text
-   * @return The locations of each text character in screen coordinates
+   * @param textView The {@link TextView} which may have a text
+   * @return An immutable list of {@link CharacterLocation}s, or an empty list if the text is empty
+   *     or the character locations are not available.
    */
-  ImmutableList<Rect> getTextCharacterLocations(TextView textView) {
+  ImmutableList<CharacterLocation> getTextCharacterLocations(TextView textView) {
     return getTextCharacterLocations(textView, characterLocationArgMaxLength);
   }
 
   @VisibleForTesting
-  ImmutableList<Rect> getTextCharacterLocations(
+  ImmutableList<CharacterLocation> getTextCharacterLocations(
       TextView textView, @Nullable Integer characterLocationArgMaxLength) {
     return (obtainCharacterLocations && (VERSION.SDK_INT >= VERSION_CODES.O))
         ? getTextCharacterLocationsAux(textView, characterLocationArgMaxLength)
@@ -96,7 +98,7 @@ class AccessibilityNodeInfoExtraDataExtractor {
   }
 
   @RequiresApi(VERSION_CODES.O)
-  private static ImmutableList<Rect> getTextCharacterLocationsAux(
+  private static ImmutableList<CharacterLocation> getTextCharacterLocationsAux(
       TextView textView, @Nullable Integer maxCharacterLocationLength) {
     CharSequence text = textView.getText();
     if (TextUtils.isEmpty(text) || (textView.getLayout() == null)) {
@@ -105,9 +107,16 @@ class AccessibilityNodeInfoExtraDataExtractor {
 
     AccessibilityNodeInfo nodeInfo = AccessibilityNodeInfo.obtain();
     Bundle args = createTextCharacterLocationsRequestBundle(text, maxCharacterLocationLength);
-    textView.addExtraDataToAccessibilityNodeInfo(
-        nodeInfo, EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args);
-    ImmutableList<Rect> locations = parseCharacterLocationsFromExtras(nodeInfo.getExtras());
+    try {
+      textView.addExtraDataToAccessibilityNodeInfo(
+          nodeInfo, EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args);
+    } catch (NullPointerException ex) {
+      // TextView.addExtraDataToAccessibilityNodeInfo throws NPE when shadows are used.
+      return ImmutableList.of();
+    }
+
+    ImmutableList<CharacterLocation> locations =
+        parseCharacterLocationsFromExtras(nodeInfo.getExtras());
     return (locations == null) ? ImmutableList.of() : locations;
   }
 
@@ -123,28 +132,58 @@ class AccessibilityNodeInfoExtraDataExtractor {
   @RequiresApi(VERSION_CODES.R)
   private static void fetchRenderingInfo(AccessibilityNodeInfo fromInfo, ExtraData extraData) {
     if (safeRefreshWithExtraData(fromInfo, EXTRA_DATA_RENDERING_INFO_KEY, new Bundle())) {
-        AccessibilityNodeInfo.ExtraRenderingInfo extraRenderingInfo =
-            fromInfo.getExtraRenderingInfo();
-        if (extraRenderingInfo != null) {
-          float size = extraRenderingInfo.getTextSizeInPx();
-          if (size >= 0) {
-            extraData.setTextSize(size);
-          }
-          int textSizeUnit = extraRenderingInfo.getTextSizeUnit();
-          if (textSizeUnit >= 0) {
-            extraData.setTextSizeUnit(textSizeUnit);
-          }
-          Size layoutSize = extraRenderingInfo.getLayoutSize();
-          if (layoutSize != null) {
-            extraData.setLayoutSize(layoutSize);
-          }
-        }
+      AccessibilityNodeInfo.ExtraRenderingInfo extraRenderingInfo =
+          fromInfo.getExtraRenderingInfo();
+      if (extraRenderingInfo == null) {
+        return;
+      }
+      float size = extraRenderingInfo.getTextSizeInPx();
+      if (size >= 0) {
+        extraData.setTextSize(size);
+      }
+      int textSizeUnit = extraRenderingInfo.getTextSizeUnit();
+      if (textSizeUnit != UNDEFINED_VALUE) {
+        extraData.setTextSizeUnit(textSizeUnit);
+      }
+      Size layoutSize = extraRenderingInfo.getLayoutSize();
+      if (layoutSize != null) {
+        extraData.setLayoutSize(layoutSize);
+      }
+
+      if (VERSION.SDK_INT >= VERSION_CODES.CINNAMON_BUN) {
+        recordColors(extraRenderingInfo, extraData);
+      }
+    }
+  }
+
+  @RequiresApi(VERSION_CODES.CINNAMON_BUN)
+  private static void recordColors(
+      AccessibilityNodeInfo.ExtraRenderingInfo extraRenderingInfo, ExtraData extraData) {
+    int textColor = extraRenderingInfo.getTextColor();
+    if (textColor != UNDEFINED_COLOR) {
+      extraData.setTextColor(textColor);
+    }
+    int hintTextColor = extraRenderingInfo.getHintTextColor();
+    if (hintTextColor != UNDEFINED_COLOR) {
+      extraData.setHintTextColor(hintTextColor);
+    }
+    int linkTextColor = extraRenderingInfo.getLinkTextColor();
+    if (linkTextColor != UNDEFINED_COLOR) {
+      extraData.setLinkTextColor(linkTextColor);
+    }
+    int backgroundColor = extraRenderingInfo.getBackgroundColor();
+    if (backgroundColor != UNDEFINED_COLOR) {
+      extraData.setBackgroundColor(backgroundColor);
+    }
+    float alpha = extraRenderingInfo.getAlpha();
+    if (alpha != UNDEFINED_VALUE) {
+      extraData.setAlpha(alpha);
     }
   }
 
   /**
-   * Retrieves the locations of each text character in screen coordinates and stores them in {@code
-   * extraData}.
+   * Retrieves the locations of each visible text character in screen coordinates and stores them in
+   * {@code extraData}.
    *
    * <p>The result will be an empty list if the text is {@code null} or an empty string, and will be
    * {@code null} if the character locations are not available.
@@ -163,7 +202,8 @@ class AccessibilityNodeInfoExtraDataExtractor {
     } else {
       Bundle args = createTextCharacterLocationsRequestBundle(text, maxCharacterLocationLength);
       if (safeRefreshWithExtraData(fromInfo, EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args)) {
-        ImmutableList<Rect> locations = parseCharacterLocationsFromExtras(fromInfo.getExtras());
+        ImmutableList<CharacterLocation> locations =
+            parseCharacterLocationsFromExtras(fromInfo.getExtras());
         if (locations != null) {
           extraData.setTextCharacterLocations(locations);
         }
@@ -172,26 +212,30 @@ class AccessibilityNodeInfoExtraDataExtractor {
   }
 
   @RequiresApi(VERSION_CODES.O)
-  private static @Nullable ImmutableList<Rect> parseCharacterLocationsFromExtras(Bundle extras) {
+  @Nullable
+  private static ImmutableList<CharacterLocation> parseCharacterLocationsFromExtras(Bundle extras) {
     Parcelable[] data = extras.getParcelableArray(EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
     if (data == null) {
       return null;
     }
 
-    ImmutableList.Builder<Rect> charLocations = ImmutableList.builder();
-    for (Parcelable item : data) {
-      if (item instanceof RectF) {
+    ImmutableList.Builder<CharacterLocation> charLocations = ImmutableList.builder();
+    for (int i = 0; i < data.length; i++) {
+      Parcelable item = data[i];
+      if (item instanceof RectF rectF) {
         // Rounds "out" the rectangle by choosing the floor of top and left, and the ceiling of
         // right and bottom.
-        RectF rectF = (RectF) item;
         charLocations.add(
-            new Rect(
-                (int) floor(rectF.left),
-                (int) floor(rectF.top),
-                (int) ceil(rectF.right),
-                (int) ceil(rectF.bottom)));
+            new CharacterLocation(
+                i,
+                new Rect(
+                    (int) floor(rectF.left),
+                    (int) floor(rectF.top),
+                    (int) ceil(rectF.right),
+                    (int) ceil(rectF.bottom))));
       }
     }
+
     return charLocations.build();
   }
 
@@ -218,13 +262,12 @@ class AccessibilityNodeInfoExtraDataExtractor {
    */
   @RequiresApi(VERSION_CODES.O)
   private static void fetchTestTag(AccessibilityNodeInfo fromInfo, ExtraData extraData) {
-    if (fromInfo.getAvailableExtraData().contains(EXTRA_DATA_TEST_TAG)
-        && safeRefreshWithExtraData(fromInfo, EXTRA_DATA_TEST_TAG, new Bundle())) {
-        CharSequence testTag = fromInfo.getExtras().getCharSequence(EXTRA_DATA_TEST_TAG);
-        if (testTag != null) {
-          extraData.setTestTag(testTag);
-        }
+    if (safeRefreshWithExtraData(fromInfo, EXTRA_DATA_TEST_TAG, new Bundle())) {
+      CharSequence testTag = fromInfo.getExtras().getCharSequence(EXTRA_DATA_TEST_TAG);
+      if (testTag != null) {
+        extraData.setTestTag(testTag);
       }
+    }
   }
 
   /**
@@ -252,15 +295,48 @@ class AccessibilityNodeInfoExtraDataExtractor {
   }
 
   private static boolean isRobolectric() {
-    return "robolectric".equals(Build.FINGERPRINT);
+    return Objects.equals(Build.FINGERPRINT, "robolectric");
   }
 
-  static class ExtraData {
-    private @Nullable Float textSize = null;
-    private @Nullable Integer textSizeUnit = null;
-    private @Nullable Size layoutSize = null;
-    private @Nullable ImmutableList<Rect> textCharacterLocations = null;
-    private @Nullable CharSequence testTag = null;
+  /** Holds a character's location in screen coordinates and its index in the text. */
+  static class CharacterLocation {
+    private final int index; // Index of the character in the text.
+    private final Rect rect; // Location of the character in screen coordinates.
+
+    public CharacterLocation(int index, Rect rect) {
+      this.index = index;
+      this.rect = rect;
+    }
+
+    /** Returns the index of the character in the text. */
+    public int getIndex() {
+      return index;
+    }
+
+    /** Returns the location of the character in screen coordinates. */
+    public Rect getRect() {
+      return rect;
+    }
+  }
+
+  /**
+   * Holder for information about an {@link AccessibilityNodeInfo} that is obtained through calls to
+   * {@link View#addExtraDataToAccessibilityNodeInfo(AccessibilityNodeInfo, String, Bundle)} and
+   * {@link AccessibilityNodeInfo#refreshWithExtraData(String, Bundle)}. The availability of each
+   * field depends on the API level of the device and whether the corresponding data is available
+   * for the node.
+   */
+  public static class ExtraData {
+    @Nullable private Float textSize = null;
+    @Nullable private Integer textSizeUnit = null;
+    @Nullable private Size layoutSize = null;
+    @Nullable private ImmutableList<CharacterLocation> textCharacterLocations = null;
+    @Nullable private CharSequence testTag = null;
+    @Nullable private Integer textColor = null;
+    @Nullable private Integer hintTextColor = null;
+    @Nullable private Integer linkTextColor = null;
+    @Nullable private Integer backgroundColor = null;
+    @Nullable private Float alpha = null;
 
     ExtraData() {}
 
@@ -272,13 +348,14 @@ class AccessibilityNodeInfoExtraDataExtractor {
      *
      * @return the text size in px
      */
-    @Nullable Float getTextSize() {
+    @Nullable
+    public Float getTextSize() {
       return textSize;
     }
 
     @CanIgnoreReturnValue
     @VisibleForTesting
-    ExtraData setTextSize(Float textSize) {
+    public ExtraData setTextSize(Float textSize) {
       this.textSize = textSize;
       return this;
     }
@@ -293,7 +370,8 @@ class AccessibilityNodeInfoExtraDataExtractor {
      * @return the dimension type of the text size unit originally defined.
      * @see android.util.TypedValue#TYPE_DIMENSION
      */
-    @Nullable Integer getTextSizeUnit() {
+    @Nullable
+    public Integer getTextSizeUnit() {
       return textSizeUnit;
     }
 
@@ -314,7 +392,8 @@ class AccessibilityNodeInfoExtraDataExtractor {
      *
      * @see android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getLayoutSize
      */
-    @Nullable Size getLayoutSize() {
+    @Nullable
+    public Size getLayoutSize() {
       return layoutSize;
     }
 
@@ -326,21 +405,112 @@ class AccessibilityNodeInfoExtraDataExtractor {
     }
 
     /**
-     * Retrieves text character locations if {@code obtainCharacterLocations} is {@code true}.
+     * Returns the current color selected for primary text if the node has visible text. If the
+     * color has not been set or is unavailable, returns {@code null}.
      *
-     * <p>Returns an empty list if the text is {@code null} or an empty string. Returns {@code null}
-     * if {@code obtainCharacterLocations} was {@code false}, or if the character locations are not
-     * available.
-     *
-     * @return The locations of each text character in screen coordinates
+     * @see android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getTextColor
      */
-    @Nullable ImmutableList<Rect> getTextCharacterLocations() {
+    @Nullable
+    public Integer getTextColor() {
+      return textColor;
+    }
+
+    @CanIgnoreReturnValue
+    @VisibleForTesting
+    ExtraData setTextColor(int color) {
+      this.textColor = color;
+      return this;
+    }
+
+    /**
+     * Returns the current color selected to paint the hint text if the node has hint text. If the
+     * color has not been set or is unavailable, returns {@code null}.
+     *
+     * @see android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getHintTextColor
+     */
+    @Nullable
+    public Integer getHintTextColor() {
+      return hintTextColor;
+    }
+
+    @CanIgnoreReturnValue
+    @VisibleForTesting
+    ExtraData setHintTextColor(int color) {
+      this.hintTextColor = color;
+      return this;
+    }
+
+    /**
+     * Returns the current color selected to paint the link text if the node has link text. If the
+     * color has not been set or is unavailable, returns {@code null}.
+     *
+     * @see android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getLinkTextColor
+     */
+    @Nullable
+    public Integer getLinkTextColor() {
+      return linkTextColor;
+    }
+
+    @CanIgnoreReturnValue
+    @VisibleForTesting
+    ExtraData setLinkTextColor(int color) {
+      this.linkTextColor = color;
+      return this;
+    }
+
+    /**
+     * Returns the background color of the node if it is a {@link
+     * android.graphics.drawable.ColorDrawable}. If the color has not been set or is unavailable,
+     * returns {@code null}.
+     *
+     * @see android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getBackgroundColor
+     */
+    @Nullable
+    public Integer getBackgroundColor() {
+      return backgroundColor;
+    }
+
+    @CanIgnoreReturnValue
+    @VisibleForTesting
+    ExtraData setBackgroundColor(int color) {
+      this.backgroundColor = color;
+      return this;
+    }
+
+    /**
+     * Returns the opacity of the node if it is available, otherwise {@code null}.
+     *
+     * @see android.view.accessibility.AccessibilityNodeInfo.ExtraRenderingInfo#getAlpha
+     */
+    @Nullable
+    public Float getAlpha() {
+      return alpha;
+    }
+
+    @CanIgnoreReturnValue
+    @VisibleForTesting
+    ExtraData setAlpha(float alpha) {
+      this.alpha = alpha;
+      return this;
+    }
+
+    /**
+     * Gets the screen coordinates and text index of each visible character.
+     *
+     * <p>Character locations are only computed if {@code obtainCharacterLocations} was set to
+     * {@code true}
+     *
+     * @return An immutable list of {@link CharacterLocation}s, or {@code null} if the data is
+     *     unavailable.
+     */
+    @Nullable
+    public ImmutableList<CharacterLocation> getTextCharacterLocations() {
       return textCharacterLocations;
     }
 
     @CanIgnoreReturnValue
     @VisibleForTesting
-    ExtraData setTextCharacterLocations(ImmutableList<Rect> textCharacterLocations) {
+    ExtraData setTextCharacterLocations(ImmutableList<CharacterLocation> textCharacterLocations) {
       this.textCharacterLocations = textCharacterLocations;
       return this;
     }
@@ -350,7 +520,8 @@ class AccessibilityNodeInfoExtraDataExtractor {
      *
      * @return The Compose testTag or {@code null} if one has not been set
      */
-    @Nullable CharSequence getTestTag() {
+    @Nullable
+    public CharSequence getTestTag() {
       return testTag;
     }
 

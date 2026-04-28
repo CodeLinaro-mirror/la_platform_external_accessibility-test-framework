@@ -13,12 +13,14 @@
  */
 package com.google.android.apps.common.testing.accessibility.framework.uielement;
 
+import static com.google.common.base.Preconditions.checkNotNull;
+
 import android.util.DisplayMetrics;
 import android.view.Display;
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.proto.AccessibilityHierarchyProtos.DisplayInfoMetricsProto;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.proto.AccessibilityHierarchyProtos.DisplayInfoProto;
 import com.google.errorprone.annotations.Immutable;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Representation of a {@link Display}
@@ -29,62 +31,47 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 @Immutable
 public class DisplayInfoAndroid extends DisplayInfo {
 
-  private final MetricsAndroid metricsWithoutDecoration;
-  private final @Nullable MetricsAndroid realMetrics;
-
-  /**
-   * Derives an instance from a {@link Display}
-   *
-   * @param display The {@link Display} instance from which to construct
-   */
-  public DisplayInfoAndroid(Display display) {
-    super();
-    DisplayMetrics tempMetrics = new DisplayMetrics();
-    display.getMetrics(tempMetrics);
-    this.metricsWithoutDecoration = new MetricsAndroid(tempMetrics);
-    tempMetrics.setToDefaults();
-    display.getRealMetrics(tempMetrics);
-    this.realMetrics = new MetricsAndroid(tempMetrics);
+  private DisplayInfoAndroid(Metrics metricsWithoutDecoration, @Nullable Metrics realMetrics) {
+    super(metricsWithoutDecoration, realMetrics);
   }
 
-  DisplayInfoAndroid(DisplayInfoProto fromProto) {
-    super();
-    this.metricsWithoutDecoration = new MetricsAndroid(fromProto.getMetricsWithoutDecoration());
-    this.realMetrics =
-        fromProto.hasRealMetrics() ? new MetricsAndroid(fromProto.getRealMetrics()) : null;
+  /** Returns a new builder that can build a DisplayInfoAndroid from a display. */
+  static Builder newBuilder(Display display) {
+    return new Builder(display);
+  }
+
+  /** Returns a new builder that can build a DisplayInfoAndroid from a proto. */
+  static Builder newBuilder(DisplayInfoProto fromProto) {
+    return new Builder(fromProto);
   }
 
   /**
-   * See {@link Display#getMetrics(DisplayMetrics)}.
-   *
-   * @return a {@link MetricsAndroid} representing the display's metrics excluding certain system
-   *     decorations.
+   * A builder for {@link DeviceStateAndroid}; obtained using {@link DeviceStateAndroid#builder}.
    */
-  @Override
-  public MetricsAndroid getMetricsWithoutDecoration() {
-    return metricsWithoutDecoration;
-  }
+  static class Builder {
+    @Nullable private final Metrics metricsWithoutDecoration;
+    @Nullable private final Metrics realMetrics;
 
-  /**
-   * See {@link Display#getRealMetrics(DisplayMetrics)}.
-   *
-   * @return a {@link MetricsAndroid} representing the display's real metrics, which include system
-   *     decorations. This value can be {@code null} for instances created on platform versions that
-   *     don't support resolution of real metrics.
-   */
-  @Override
-  public @Nullable MetricsAndroid getRealMetrics() {
-    return realMetrics;
-  }
+    Builder(Display display) {
+      DisplayMetrics tempMetrics = new DisplayMetrics();
 
-  @Override
-  DisplayInfoProto toProto() {
-    DisplayInfoProto.Builder builder = DisplayInfoProto.newBuilder();
-    builder.setMetricsWithoutDecoration(metricsWithoutDecoration.toProto());
-    if (realMetrics != null) {
-      builder.setRealMetrics(realMetrics.toProto());
+      display.getMetrics(tempMetrics);
+      this.metricsWithoutDecoration = new MetricsAndroid(tempMetrics);
+      tempMetrics.setToDefaults();
+
+      display.getRealMetrics(tempMetrics);
+      this.realMetrics = new MetricsAndroid(tempMetrics);
     }
-    return builder.build();
+
+    Builder(DisplayInfoProto fromProto) {
+      metricsWithoutDecoration = new MetricsAndroid(fromProto.getMetricsWithoutDecoration());
+      realMetrics =
+          fromProto.hasRealMetrics() ? new MetricsAndroid(fromProto.getRealMetrics()) : null;
+    }
+
+    public DisplayInfoAndroid build() {
+      return new DisplayInfoAndroid(checkNotNull(metricsWithoutDecoration), realMetrics);
+    }
   }
 
   /** Representation of a {@link DisplayMetrics} */

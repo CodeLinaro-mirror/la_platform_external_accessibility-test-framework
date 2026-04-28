@@ -1,9 +1,8 @@
 package com.google.android.apps.common.testing.accessibility.framework;
 
 import static com.google.common.base.Preconditions.checkNotNull;
-import static java.lang.Boolean.FALSE;
-import static java.lang.Boolean.TRUE;
 
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Rect;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.SpannableString;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.SpannableStringBuilder;
@@ -14,13 +13,16 @@ import com.google.android.apps.common.testing.accessibility.framework.uielement.
 import com.google.android.apps.common.testing.accessibility.framework.uielement.WindowHierarchyElement;
 import com.google.common.base.Ascii;
 import com.google.common.collect.ImmutableList;
-import java.util.HashSet;
+import com.google.common.collect.ImmutableMap;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.util.Map;
+import java.util.Objects;
 
-/**
- * Utility class for initialization and evaluation of ViewHierarchyElements
- */
+/** Utility class for initialization and evaluation of ViewHierarchyElements */
 public final class ViewHierarchyElementUtils {
   public static final String ABS_LIST_VIEW_CLASS_NAME = "android.widget.AbsListView";
   public static final String ADAPTER_VIEW_CLASS_NAME = "android.widget.AdapterView";
@@ -50,7 +52,9 @@ public final class ViewHierarchyElementUtils {
 
   private ViewHierarchyElementUtils() {}
 
-  /** @deprecated Use {@link #getSpeakableTextForElement(ViewHierarchyElement, Locale)} instead */
+  /**
+   * @deprecated Use {@link #getSpeakableTextForElement(ViewHierarchyElement, Locale)} instead
+   */
   @Deprecated
   public static SpannableString getSpeakableTextForElement(ViewHierarchyElement element) {
     return getSpeakableTextForElement(element, Locale.ENGLISH);
@@ -143,27 +147,30 @@ public final class ViewHierarchyElementUtils {
       }
     }
 
-    if (element.isImportantForAccessibility()) {
-      SpannableString hint = element.getHintText();
-      if (!TextUtils.isEmpty(hint) && (TextUtils.getTrimmedLength(hint) > 0)) {
+    // Add non-trivial hint text if present on the element.
+
+    SpannableString hint = element.getHintText();
+    if (element.isImportantForAccessibility()
+        && !TextUtils.isEmpty(hint)
+        && (TextUtils.getTrimmedLength(hint) > 0)) {
         returnStringBuilder.appendWithSeparator(hint);
-      }
     }
 
     return returnStringBuilder.build();
   }
 
   /** Gets the state description for an element that is not a Switch or ToggleButton. */
-  private static @Nullable CharSequence getDescriptionForTreeStatus(
+  @Nullable
+  private static CharSequence getDescriptionForTreeStatus(
       ViewHierarchyElement element, Locale locale) {
     if (element.getStateDescription() != null) {
       return element.getStateDescription();
     }
 
-    if (TRUE.equals(element.isCheckable())) {
-      if (TRUE.equals(element.isChecked())) {
+    if (Objects.equals(element.isCheckable(), true)) {
+      if (Objects.equals(element.isChecked(), true)) {
         return StringManager.getString(locale, "value_checked");
-      } else if (FALSE.equals(element.isChecked())) {
+      } else if (Objects.equals(element.isChecked(), false)) {
         return StringManager.getString(locale, "value_not_checked");
       }
     }
@@ -177,7 +184,8 @@ public final class ViewHierarchyElementUtils {
     return new SpannableString("", ImmutableList.of()); // Empty string
   }
 
-  private static @Nullable CharSequence getSwitchContent(ViewHierarchyElement element) {
+  @Nullable
+  private static CharSequence getSwitchContent(ViewHierarchyElement element) {
     SpannableString contentDescription = element.getContentDescription();
     if (!TextUtils.isEmpty(contentDescription)) {
       return contentDescription;
@@ -194,8 +202,8 @@ public final class ViewHierarchyElementUtils {
     return null;
   }
 
-  private static @Nullable CharSequence getSwitchState(
-      ViewHierarchyElement element, Locale locale) {
+  @Nullable
+  private static CharSequence getSwitchState(ViewHierarchyElement element, Locale locale) {
     if (element.getStateDescription() != null) {
       return element.getStateDescription();
     }
@@ -205,9 +213,9 @@ public final class ViewHierarchyElementUtils {
       return text;
     }
 
-    if (TRUE.equals(element.isChecked())) {
+    if (Objects.equals(element.isChecked(), true)) {
       return StringManager.getString(locale, "value_on");
-    } else if (FALSE.equals(element.isChecked())) {
+    } else if (Objects.equals(element.isChecked(), false)) {
       return StringManager.getString(locale, "value_off");
     }
     return null;
@@ -219,8 +227,8 @@ public final class ViewHierarchyElementUtils {
    * @param element The element whose spoken text is desired
    * @return An approximation of what a screen reader would speak for the element
    */
-  private static @Nullable SpannableString getSpeakableElementTextOrLabel(
-      ViewHierarchyElement element) {
+  @Nullable
+  private static SpannableString getSpeakableElementTextOrLabel(ViewHierarchyElement element) {
     if (element.isImportantForAccessibility()) {
       SpannableString contentDescription = element.getContentDescription();
       if (!TextUtils.isEmpty(contentDescription)) {
@@ -244,7 +252,7 @@ public final class ViewHierarchyElementUtils {
    *     view}, {@code false} otherwise.
    */
   public static boolean shouldFocusView(ViewHierarchyElement view) {
-    if (!TRUE.equals(view.isVisibleToUser())) {
+    if (!Objects.equals(view.isVisibleToUser(), true)) {
       // We don't focus views that are not visible
       return false;
     }
@@ -281,7 +289,8 @@ public final class ViewHierarchyElementUtils {
    * @param view The {@link ViewHierarchyElement} to evaluate.
    * @return The first ancestor of {@code view} that is accessibility focusable.
    */
-  public static @Nullable ViewHierarchyElement getFocusableForAccessibilityAncestor(
+  @Nullable
+  public static ViewHierarchyElement getFocusableForAccessibilityAncestor(
       ViewHierarchyElement view) {
     ViewHierarchyElement currentView = view;
     while ((currentView != null) && !isAccessibilityFocusable(currentView)) {
@@ -323,7 +332,7 @@ public final class ViewHierarchyElementUtils {
    *     false} otherwise.
    */
   private static boolean isAccessibilityFocusable(ViewHierarchyElement view) {
-    if (!TRUE.equals(view.isVisibleToUser())) {
+    if (!Objects.equals(view.isVisibleToUser(), true)) {
       return false;
     }
 
@@ -345,7 +354,7 @@ public final class ViewHierarchyElementUtils {
    * @return {@code true} if the view is focusable or clickable for accessibility
    */
   private static boolean isFocusableOrClickableForAccessibility(ViewHierarchyElement view) {
-    return !FALSE.equals(view.isVisibleToUser())
+    return !Objects.equals(view.isVisibleToUser(), false)
         && view.isImportantForAccessibility()
         && (view.isScreenReaderFocusable()
             || view.isClickable()
@@ -359,7 +368,7 @@ public final class ViewHierarchyElementUtils {
    *
    * @param view The {@link ViewHierarchyElement} to evaluate
    * @return {@code true} if {@code view} is a top-level view within a scrollable container, {@code
-   * false} otherwise
+   *     false} otherwise
    */
   private static boolean isChildOfScrollableContainer(ViewHierarchyElement view) {
 
@@ -370,7 +379,7 @@ public final class ViewHierarchyElementUtils {
       return false;
     }
 
-    if (TRUE.equals(parent.isScrollable())) {
+    if (Objects.equals(parent.isScrollable(), true)) {
       return true;
     }
 
@@ -386,18 +395,20 @@ public final class ViewHierarchyElementUtils {
 
   /**
    * Determines if the supplied {@link ViewHierarchyElement} is one which would produce speech if it
-   * were to gain accessibility focus. <p> NOTE: This method also evaluates the subtree of the
-   * {@code view} for children that should be included in {@code view}'s spoken description.
+   * were to gain accessibility focus.
+   *
+   * <p>NOTE: This method also evaluates the subtree of the {@code view} for children that should be
+   * included in {@code view}'s spoken description.
    *
    * @param view The {@link ViewHierarchyElement} to evaluate
    * @return {@code true} if a spoken description for {@code view} was determined, {@code false}
-   * otherwise.
+   *     otherwise.
    */
   private static boolean isSpeakingView(ViewHierarchyElement view) {
     if (view.isImportantForAccessibility()) {
       if (hasText(view)) {
         return true;
-      } else if (TRUE.equals(view.isCheckable())) {
+      } else if (Objects.equals(view.isCheckable(), true)) {
         // Special case for checkable items, which screen readers may describe without text
         return true;
       }
@@ -423,7 +434,7 @@ public final class ViewHierarchyElementUtils {
     for (int i = 0; i < view.getChildViewCount(); ++i) {
       ViewHierarchyElement child = view.getChildView(i);
       if ((child == null)
-          || !TRUE.equals(child.isVisibleToUser())
+          || !Objects.equals(child.isVisibleToUser(), true)
           || isAccessibilityFocusable(child)) {
         continue;
       }
@@ -455,9 +466,10 @@ public final class ViewHierarchyElementUtils {
    *
    * @param view The {@link ViewHierarchyElement} to evaluate
    * @return The first important for accessibility {@link ViewHierarchyElement} in {@code view}'s
-   * lineage, or {@code null} if no such ancestor exists.
+   *     lineage, or {@code null} if no such ancestor exists.
    */
-  private static @Nullable ViewHierarchyElement getImportantForAccessibilityAncestor(
+  @Nullable
+  private static ViewHierarchyElement getImportantForAccessibilityAncestor(
       ViewHierarchyElement view) {
     ViewHierarchyElement parent = view.getParentView();
     while ((parent != null) && !parent.isImportantForAccessibility()) {
@@ -568,19 +580,66 @@ public final class ViewHierarchyElementUtils {
         || isIntersectedByOverlayView(viewHierarchyElement);
   }
 
-  private static SpannableString dedupeJoin(@Nullable CharSequence... values) {
+  /**
+   * Returns a {@link Rect} that encloses all of the given rectangles that are not empty. If the
+   * list does not contain any non-empty rectangles, then {@link Rect#EMPTY} is returned.
+   */
+  public static Rect unionRects(List<Rect> rectangles) {
+    return rectangles.stream()
+        .filter(rect -> !rect.isEmpty())
+        .reduce(Rect::union)
+        .orElse(Rect.EMPTY);
+  }
+
+  /**
+   * Generates a map linking unique speakable texts to their corresponding {@link
+   * ViewHierarchyElement}s.
+   *
+   * @param allViews The collection of ViewHierarchyElements to process
+   * @param locale The locale to use for speakable text generation
+   * @return An ImmutableMap where keys are speakable text descriptions and values are lists of
+   *     associated {@link ViewHierarchyElement}s.
+   */
+  public static ImmutableMap<String, List<ViewHierarchyElement>> getSpeakableTextToViewMap(
+      Collection<? extends ViewHierarchyElement> allViews, Locale locale) {
+    Map<String, List<ViewHierarchyElement>> speakableTextToViewMap = new HashMap<>();
+
+    for (ViewHierarchyElement view : allViews) {
+      if (!ViewHierarchyElementUtils.shouldFocusView(view)) {
+        // If the screen reader won't focus the control, the description is unimportant
+        continue;
+      }
+
+      String speakableText =
+          ViewHierarchyElementUtils.getSpeakableTextForElement(view, locale).toString().trim();
+      if (TextUtils.isEmpty(speakableText)) {
+        continue;
+      }
+
+      if (!speakableTextToViewMap.containsKey(speakableText)) {
+        speakableTextToViewMap.put(speakableText, new ArrayList<ViewHierarchyElement>());
+      }
+      speakableTextToViewMap.get(speakableText).add(view);
+    }
+    return ImmutableMap.copyOf(speakableTextToViewMap);
+  }
+
+  private static SpannableString dedupeJoin(
+      @Nullable CharSequence value1, @Nullable CharSequence value2) {
     SpannableStringBuilder returnStringBuilder = new SpannableStringBuilder();
-    HashSet<String> uniqueValues = new HashSet<>();
-    for (CharSequence value : values) {
-      if (TextUtils.isEmpty(value)) {
-        continue;
+    if (TextUtils.isEmpty(value1)) {
+      returnStringBuilder.append(value2);
+    } else if (TextUtils.isEmpty(value2)) {
+      returnStringBuilder.append(value1);
+    } else {
+      String lvalue1 = Ascii.toLowerCase(value1.toString());
+      String lvalue2 = Ascii.toLowerCase(value2.toString());
+      if (lvalue1.equals(lvalue2)) {
+        returnStringBuilder.append(value1);
+      } else {
+        returnStringBuilder.append(value1);
+        returnStringBuilder.appendWithSeparator(value2);
       }
-      String lvalue = Ascii.toLowerCase(value.toString());
-      if (uniqueValues.contains(lvalue)) {
-        continue;
-      }
-      uniqueValues.add(lvalue);
-      returnStringBuilder.appendWithSeparator(value);
     }
     return returnStringBuilder.build();
   }

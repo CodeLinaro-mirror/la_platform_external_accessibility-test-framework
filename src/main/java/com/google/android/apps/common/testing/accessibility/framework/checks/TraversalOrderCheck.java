@@ -14,12 +14,11 @@
 
 package com.google.android.apps.common.testing.accessibility.framework.checks;
 
-import static java.lang.Boolean.TRUE;
-
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
-import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.strings.StringManager;
@@ -30,25 +29,30 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Check to detect problems in the developer specified accessibility traversal ordering. */
 public class TraversalOrderCheck extends AccessibilityHierarchyCheck {
 
   /** Result when thew view is not visible. */
   public static final int RESULT_ID_NOT_VISIBLE = 1;
+
   /** Result when thew view is not {@code importantForAccessibility} */
   public static final int RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY = 2;
+
   /** Result when the view has an element involved in an accessibilityTraversalBefore loop. */
   public static final int RESULT_ID_TRAVERSAL_BEFORE_CYCLE = 3;
+
   /** Result when the view has an element involved in an accessibilityTraversalAfter loop. */
   public static final int RESULT_ID_TRAVERSAL_AFTER_CYCLE = 4;
+
   /** Result when the view has conflicting accessibilityTraversalBefore/After constraints. */
   public static final int RESULT_ID_TRAVERSAL_OVER_CONSTRAINED = 5;
 
   @Override
-  protected @Nullable String getHelpTopic() {
+  @Nullable
+  protected String getHelpTopic() {
     return "7664232";
   }
 
@@ -62,26 +66,16 @@ public class TraversalOrderCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement view : viewsToEval) {
-      if (!TRUE.equals(view.isVisibleToUser())) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            view,
-            RESULT_ID_NOT_VISIBLE,
-            null));
+      if (!Objects.equals(view.isVisibleToUser(), true)) {
+        results.addNotRun(view, RESULT_ID_NOT_VISIBLE);
         continue;
       }
 
       if (!view.isImportantForAccessibility()) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            view,
-            RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY,
-            null));
+        results.addNotRun(view, RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY);
         continue;
       }
 
@@ -90,27 +84,15 @@ public class TraversalOrderCheck extends AccessibilityHierarchyCheck {
       List<ViewHierarchyElement> beforeChain;
       List<ViewHierarchyElement> afterChain;
       try {
-        beforeChain = buildNodeChain(view, (el) -> el.getAccessibilityTraversalBefore());
+        beforeChain = buildNodeChain(view, el -> el.getAccessibilityTraversalBefore());
       } catch (CycleException e) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                this.getClass(),
-                AccessibilityCheckResultType.WARNING,
-                view,
-                RESULT_ID_TRAVERSAL_BEFORE_CYCLE,
-                null));
+        results.addWarning(view, RESULT_ID_TRAVERSAL_BEFORE_CYCLE);
         continue;
       }
       try {
-        afterChain = buildNodeChain(view, (el) -> el.getAccessibilityTraversalAfter());
+        afterChain = buildNodeChain(view, el -> el.getAccessibilityTraversalAfter());
       } catch (CycleException e) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                this.getClass(),
-                AccessibilityCheckResultType.WARNING,
-                view,
-                RESULT_ID_TRAVERSAL_AFTER_CYCLE,
-                null));
+        results.addWarning(view, RESULT_ID_TRAVERSAL_AFTER_CYCLE);
         continue;
       }
 
@@ -118,17 +100,11 @@ public class TraversalOrderCheck extends AccessibilityHierarchyCheck {
       Set<ViewHierarchyElement> intersection = intersectionOf(beforeChain, afterChain);
       intersection.remove(view);
       if (!intersection.isEmpty()) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                this.getClass(),
-                AccessibilityCheckResultType.WARNING,
-                view,
-                RESULT_ID_TRAVERSAL_OVER_CONSTRAINED,
-                null));
+        results.addWarning(view, RESULT_ID_TRAVERSAL_OVER_CONSTRAINED);
       }
     }
 
-    return results;
+    return results.getResults();
   }
 
   @Override
@@ -140,14 +116,12 @@ public class TraversalOrderCheck extends AccessibilityHierarchyCheck {
   @Override
   public String getShortMessageForResultData(
       Locale locale, int resultId, @Nullable ResultMetadata metadata) {
-    switch (resultId) {
-      case RESULT_ID_NOT_VISIBLE:
-        return StringManager.getString(locale, "result_message_not_visible");
-      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY:
-        return StringManager.getString(locale, "result_message_not_important_for_accessibility");
-      default:
-        return StringManager.getString(locale, "result_message_brief_unpredictable_traversal");
-    }
+    return switch (resultId) {
+      case RESULT_ID_NOT_VISIBLE -> StringManager.getString(locale, "result_message_not_visible");
+      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY ->
+          StringManager.getString(locale, "result_message_not_important_for_accessibility");
+      default -> StringManager.getString(locale, "result_message_brief_unpredictable_traversal");
+    };
   }
 
   @Override
@@ -156,26 +130,24 @@ public class TraversalOrderCheck extends AccessibilityHierarchyCheck {
   }
 
   private static String generateMessageForResultId(Locale locale, int resultId) {
-    switch (resultId) {
-      case RESULT_ID_NOT_VISIBLE:
-        return StringManager.getString(locale, "result_message_not_visible");
-      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY:
-        return StringManager.getString(locale, "result_message_not_important_for_accessibility");
-      case RESULT_ID_TRAVERSAL_BEFORE_CYCLE:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_traversal_cycle"),
-            "android:accessibilityTraversalBefore");
-      case RESULT_ID_TRAVERSAL_AFTER_CYCLE:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_traversal_cycle"),
-            "android:accessibilityTraversalAfter");
-      case RESULT_ID_TRAVERSAL_OVER_CONSTRAINED:
-        return StringManager.getString(locale, "result_message_traversal_over_constrained");
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_NOT_VISIBLE -> StringManager.getString(locale, "result_message_not_visible");
+      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY ->
+          StringManager.getString(locale, "result_message_not_important_for_accessibility");
+      case RESULT_ID_TRAVERSAL_BEFORE_CYCLE ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_traversal_cycle"),
+              "android:accessibilityTraversalBefore");
+      case RESULT_ID_TRAVERSAL_AFTER_CYCLE ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_traversal_cycle"),
+              "android:accessibilityTraversalAfter");
+      case RESULT_ID_TRAVERSAL_OVER_CONSTRAINED ->
+          StringManager.getString(locale, "result_message_traversal_over_constrained");
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   /**

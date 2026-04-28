@@ -14,12 +14,11 @@
 
 package com.google.android.apps.common.testing.accessibility.framework.checks;
 
-import static java.lang.Boolean.TRUE;
-
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
-import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils;
@@ -27,20 +26,19 @@ import com.google.android.apps.common.testing.accessibility.framework.replacemen
 import com.google.android.apps.common.testing.accessibility.framework.strings.StringManager;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchy;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.util.Objects;
 
-/**
- * Check to ensure that an editable TextView is not labeled by a contentDescription
- */
+/** Check to ensure that an editable TextView is not labeled by a contentDescription */
 public class EditableContentDescCheck extends AccessibilityHierarchyCheck {
 
   /** Result when thew view is not {@code importantForAccessibility} */
   public static final int RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY = 1;
+
   /** Result when the view is an editable {@link TextView} with a {@code contentDescription}. */
   public static final int RESULT_ID_EDITABLE_TEXTVIEW_CONTENT_DESC = 2;
+
   /** Result when the view is not an editable {@link TextView}. */
   public static final int RESULT_ID_NOT_EDITABLE_TEXTVIEW = 3;
 
@@ -59,38 +57,25 @@ public class EditableContentDescCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement view : viewsToEval) {
       if (!view.isImportantForAccessibility()) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            view,
-            RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY,
-            null));
+        results.addNotRun(view, RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY);
         continue;
       }
 
-      if (TRUE.equals(view.isEditable())
+      if (Objects.equals(view.isEditable(), true)
           || view.checkInstanceOf(ViewHierarchyElementUtils.EDIT_TEXT_CLASS_NAME)) {
         if (!TextUtils.isEmpty(view.getContentDescription())) {
-          results.add(new AccessibilityHierarchyCheckResult(this.getClass(),
-              AccessibilityCheckResultType.ERROR,
-              view,
-              RESULT_ID_EDITABLE_TEXTVIEW_CONTENT_DESC,
-              null));
+          results.addError(view, RESULT_ID_EDITABLE_TEXTVIEW_CONTENT_DESC);
         }
       } else {
-        results.add(new AccessibilityHierarchyCheckResult(this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            view,
-            RESULT_ID_NOT_EDITABLE_TEXTVIEW,
-            null));
+        results.addNotRun(view, RESULT_ID_NOT_EDITABLE_TEXTVIEW);
       }
     }
 
-    return results;
+    return results.getResults();
   }
 
   @Override
@@ -111,15 +96,14 @@ public class EditableContentDescCheck extends AccessibilityHierarchyCheck {
   }
 
   private static String generateMessageForResultId(Locale locale, int resultId) {
-    switch(resultId) {
-      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY:
-        return StringManager.getString(locale, "result_message_not_important_for_accessibility");
-      case RESULT_ID_EDITABLE_TEXTVIEW_CONTENT_DESC:
-        return StringManager.getString(locale, "result_message_editable_textview_content_desc");
-      case RESULT_ID_NOT_EDITABLE_TEXTVIEW:
-        return StringManager.getString(locale, "result_message_not_editable_textview");
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY ->
+          StringManager.getString(locale, "result_message_not_important_for_accessibility");
+      case RESULT_ID_EDITABLE_TEXTVIEW_CONTENT_DESC ->
+          StringManager.getString(locale, "result_message_editable_textview_content_desc");
+      case RESULT_ID_NOT_EDITABLE_TEXTVIEW ->
+          StringManager.getString(locale, "result_message_not_editable_textview");
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 }

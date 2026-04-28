@@ -17,12 +17,14 @@ package com.google.android.apps.common.testing.accessibility.framework.checks;
 import static com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils.ABS_LIST_VIEW_CLASS_NAME;
 import static com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils.WEB_VIEW_CLASS_NAME;
 import static com.google.common.base.Preconditions.checkNotNull;
-import static java.lang.Boolean.TRUE;
 
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
 import com.google.android.apps.common.testing.accessibility.framework.HashMapResultMetadata;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Point;
@@ -32,11 +34,9 @@ import com.google.android.apps.common.testing.accessibility.framework.uielement.
 import com.google.android.apps.common.testing.accessibility.framework.uielement.DisplayInfo;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.DisplayInfo.Metrics;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
-import com.google.common.annotations.VisibleForTesting;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.util.Objects;
 
 /**
  * Check ensuring touch targets have a minimum size, 48x48dp by default
@@ -57,21 +57,28 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
 
   /** Result when the view is not clickable. */
   public static final int RESULT_ID_NOT_CLICKABLE = 1;
+
   /** Result when the view is not visible. */
   public static final int RESULT_ID_NOT_VISIBLE = 2;
+
   /** Result when the view's height and width are both too small. */
   public static final int RESULT_ID_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT = 3;
+
   /** Result when the view's height is too small. */
   public static final int RESULT_ID_SMALL_TOUCH_TARGET_HEIGHT = 4;
+
   /** Result when the view's width is too small. */
   public static final int RESULT_ID_SMALL_TOUCH_TARGET_WIDTH = 5;
+
   /**
    * Result when the view's height and width are both smaller than the user-defined touch target
    * size.
    */
   public static final int RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT = 6;
+
   /** Result when the view's height is smaller than the user-defined touch target size. */
   public static final int RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_HEIGHT = 7;
+
   /** Result when the view's width is smaller than the user-defined touch target size. */
   public static final int RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH = 8;
 
@@ -81,6 +88,7 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    * delegate's hit-Rect is not available.
    */
   public static final String KEY_HAS_TOUCH_DELEGATE = "KEY_HAS_TOUCH_DELEGATE";
+
   /**
    * Result metadata key for a {@code boolean} which is {@code true} iff the view has a {@link
    * android.view.TouchDelegate} with a hit-Rect available. When this key is set to {@code true},
@@ -89,57 +97,71 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    */
   public static final String KEY_HAS_TOUCH_DELEGATE_WITH_HIT_RECT =
       "KEY_HAS_TOUCH_DELEGATE_WITH_HIT_RECT";
+
   /**
    * Result metadata key for a {@code boolean} which is {@code true} iff the view has an ancestor
    * (of a suitable size) which may be handling click actions on behalf of the view.
    */
   public static final String KEY_HAS_CLICKABLE_ANCESTOR = "KEY_HAS_CLICKABLE_ANCESTOR";
+
   /**
    * Result metadata key for a {@code boolean} which is {@code true} iff the view is determined to
    * be touching the scrollable edge of a scrollable container.
    */
   public static final String KEY_IS_AGAINST_SCROLLABLE_EDGE = "KEY_IS_AGAINST_SCROLLABLE_EDGE";
+
   /**
    * Result metadata key for a {@code boolean} which is {@code true} iff the view has a reduced
-   * visible size because it is clipped by a parent view.  When this key is set to {@code true},
+   * visible size because it is clipped by a parent view. When this key is set to {@code true},
    * {@link #KEY_NONCLIPPED_HEIGHT} and {@link #KEY_NONCLIPPED_WIDTH} are also provided within the
    * result metadata.
    */
   public static final String KEY_IS_CLIPPED_BY_ANCESTOR = "KEY_IS_CLIPPED_BY_ANCESTOR";
+
   /**
    * Result metadata key for a {@code boolean} which is {@code true} when the view is detremined to
    * originate from web content.
    */
   public static final String KEY_IS_WEB_CONTENT = "KEY_IS_WEB_CONTENT";
+
   /** Result metadata key for the {@code int} height of the view. */
   public static final String KEY_HEIGHT = "KEY_HEIGHT";
+
   /** Result metadata key for the {@code int} width of the view. */
   public static final String KEY_WIDTH = "KEY_WIDTH";
+
   /**
    * Result metadata key for the {@code int} height of the view not considering clipping effects
    * applied by parent views. This value is populated only when {@link #KEY_IS_CLIPPED_BY_ANCESTOR}
    * is set to {@code true}.
    */
   public static final String KEY_NONCLIPPED_HEIGHT = "KEY_NONCLIPPED_HEIGHT";
+
   /**
    * Result metadata key for the {@code int} width of the view not considering clipping effects
    * applied by parent views. This value is populated only when {@link #KEY_IS_CLIPPED_BY_ANCESTOR}
    * is set to {@code true}.
    */
   public static final String KEY_NONCLIPPED_WIDTH = "KEY_NONCLIPPED_WIDTH";
+
   /** Result metadata key for the {@code int} required height of the view */
   public static final String KEY_REQUIRED_HEIGHT = "KEY_REQUIRED_HEIGHT";
+
   /** Result metadata key for the {@code int} required width of the view */
   public static final String KEY_REQUIRED_WIDTH = "KEY_REQUIRED_WIDTH";
+
   /** Result metadata key for the {@code int} user-defined minimum width of the view */
   public static final String KEY_CUSTOMIZED_REQUIRED_WIDTH = "KEY_CUSTOMIZED_REQUIRED_WIDTH";
+
   /** Result metadata key for the {@code int} user-defined minimum height of the view */
   public static final String KEY_CUSTOMIZED_REQUIRED_HEIGHT = "KEY_CUSTOMIZED_REQUIRED_HEIGHT";
+
   /**
    * Result metadata key for the {@code int} conveying the width of the largest {@link
    * android.view.TouchDelegate} hit-Rect of the view
    */
   public static final String KEY_HIT_RECT_WIDTH = "KEY_HIT_RECT_WIDTH";
+
   /**
    * Result metadata key for the {@code int} conveying the height of the largest {@link
    * android.view.TouchDelegate} hit-Rect of the view
@@ -153,17 +175,20 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
   @VisibleForTesting static final int TYPE_INPUT_METHOD = 2;
 
   /**
-   * Minimum height and width are set according to
-   * <a href="http://developer.android.com/design/patterns/accessibility.html"></a>
+   * Minimum height and width are set according to <a
+   * href="http://developer.android.com/design/patterns/accessibility.html"></a>
    *
-   * With the modification that targets against the edge of the screen may be narrower.
+   * <p>With the modification that targets against the edge of the screen may be narrower.
    */
   private static final int TOUCH_TARGET_MIN_HEIGHT = 48;
+
   private static final int TOUCH_TARGET_MIN_WIDTH = 48;
   private static final int TOUCH_TARGET_MIN_HEIGHT_ON_EDGE = 32;
   private static final int TOUCH_TARGET_MIN_WIDTH_ON_EDGE = 32;
   private static final int TOUCH_TARGET_MIN_HEIGHT_IME_CONTAINER = 32;
   private static final int TOUCH_TARGET_MIN_WIDTH_IME_CONTAINER = 32;
+
+  private static final int LEGACY_TARGET_CALCULATION_MAX_SDK = 24;
 
   @Override
   protected String getHelpTopic() {
@@ -180,30 +205,20 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
 
     DisplayInfo defaultDisplay = hierarchy.getDeviceState().getDefaultDisplayInfo();
     DisplayInfo.Metrics metricsWithoutDecorations = defaultDisplay.getMetricsWithoutDecoration();
+    int sdkVersion = hierarchy.getDeviceState().getSdkVersion();
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement view : viewsToEval) {
-      if (!(TRUE.equals(view.isClickable())
-          || TRUE.equals(view.isLongClickable()))) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            view,
-            RESULT_ID_NOT_CLICKABLE,
-            null));
+      if (!(view.isClickable() || view.isLongClickable())) {
+        results.addNotRun(view, RESULT_ID_NOT_CLICKABLE);
         continue;
       }
 
-      if (!TRUE.equals(view.isVisibleToUser())) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            view,
-            RESULT_ID_NOT_VISIBLE,
-            null));
+      if (!Objects.equals(view.isVisibleToUser(), true)) {
+        results.addNotRun(view, RESULT_ID_NOT_VISIBLE);
         continue;
       }
 
@@ -213,7 +228,7 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
       int actualHeight = Math.round(bounds.getHeight() / density);
       int actualWidth = Math.round(bounds.getWidth() / density);
 
-      if (!meetsRequiredSize(bounds, requiredSize, density)) {
+      if (!meetsRequiredSize(bounds, requiredSize, density, sdkVersion)) {
         // Before we know a view fails this check, we must check if another View may be handling
         // touches on its behalf. One mechanism for this is a TouchDelegate.
         boolean hasDelegate = false;
@@ -222,7 +237,7 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
         // access to the hit-Rect.  Since this is the most precise signal, we try to use this first.
         if (hasTouchDelegateWithHitRects(view)) {
           hasDelegate = true;
-          if (hasTouchDelegateOfRequiredSize(view, requiredSize, density)) {
+          if (hasTouchDelegateOfRequiredSize(view, requiredSize, density, sdkVersion)) {
             // Emit no result if a delegate's hit-Rect is above the required size
             continue;
           }
@@ -311,40 +326,34 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
         if ((actualHeight < requiredSize.getY()) && (actualWidth < requiredSize.getX())) {
           // Neither wide enough nor tall enough
           results.add(
-              new AccessibilityHierarchyCheckResult(
-                  this.getClass(),
-                  resultType,
-                  view,
-                  (customizedTouchTargetSize == null)
-                      ? RESULT_ID_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT
-                      : RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT,
-                  resultMetadata));
+              resultType,
+              view,
+              (customizedTouchTargetSize == null)
+                  ? RESULT_ID_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT
+                  : RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT,
+              resultMetadata);
         } else if (actualHeight < requiredSize.getY()) {
           // Not tall enough
           results.add(
-              new AccessibilityHierarchyCheckResult(
-                  this.getClass(),
-                  resultType,
-                  view,
-                  (customizedTouchTargetSize == null)
-                      ? RESULT_ID_SMALL_TOUCH_TARGET_HEIGHT
-                      : RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_HEIGHT,
-                  resultMetadata));
+              resultType,
+              view,
+              (customizedTouchTargetSize == null)
+                  ? RESULT_ID_SMALL_TOUCH_TARGET_HEIGHT
+                  : RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_HEIGHT,
+              resultMetadata);
         } else {
           // Not wide enough
           results.add(
-              new AccessibilityHierarchyCheckResult(
-                  this.getClass(),
-                  resultType,
-                  view,
-                  (customizedTouchTargetSize == null)
-                      ? RESULT_ID_SMALL_TOUCH_TARGET_WIDTH
-                      : RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH,
-                  resultMetadata));
+              resultType,
+              view,
+              (customizedTouchTargetSize == null)
+                  ? RESULT_ID_SMALL_TOUCH_TARGET_WIDTH
+                  : RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH,
+              resultMetadata);
         }
       }
     }
-    return results;
+    return results.getResults();
   }
 
   @Override
@@ -360,27 +369,41 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
     StringBuilder builder = new StringBuilder();
     int requiredHeight = metadata.getInt(KEY_REQUIRED_HEIGHT, TOUCH_TARGET_MIN_HEIGHT);
     int requiredWidth = metadata.getInt(KEY_REQUIRED_WIDTH, TOUCH_TARGET_MIN_WIDTH);
-    switch (resultId) {
-      case RESULT_ID_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT:
-        builder.append(String.format(locale,
-            StringManager.getString(locale, "result_message_small_touch_target_width_and_height"),
-            metadata.getInt(KEY_WIDTH), metadata.getInt(KEY_HEIGHT), requiredWidth,
-            requiredHeight));
+    return switch (resultId) {
+      case RESULT_ID_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT -> {
+        builder.append(
+            String.format(
+                locale,
+                StringManager.getString(
+                    locale, "result_message_small_touch_target_width_and_height"),
+                metadata.getInt(KEY_WIDTH),
+                metadata.getInt(KEY_HEIGHT),
+                requiredWidth,
+                requiredHeight));
         appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
-        return builder.toString();
-      case RESULT_ID_SMALL_TOUCH_TARGET_HEIGHT:
-        builder.append(String.format(locale,
-            StringManager.getString(locale, "result_message_small_touch_target_height"),
-            metadata.getInt(KEY_HEIGHT), requiredHeight));
+        yield builder.toString();
+      }
+      case RESULT_ID_SMALL_TOUCH_TARGET_HEIGHT -> {
+        builder.append(
+            String.format(
+                locale,
+                StringManager.getString(locale, "result_message_small_touch_target_height"),
+                metadata.getInt(KEY_HEIGHT),
+                requiredHeight));
         appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
-        return builder.toString();
-      case RESULT_ID_SMALL_TOUCH_TARGET_WIDTH:
-        builder.append(String.format(locale,
-            StringManager.getString(locale, "result_message_small_touch_target_width"),
-            metadata.getInt(KEY_WIDTH), requiredWidth));
+        yield builder.toString();
+      }
+      case RESULT_ID_SMALL_TOUCH_TARGET_WIDTH -> {
+        builder.append(
+            String.format(
+                locale,
+                StringManager.getString(locale, "result_message_small_touch_target_width"),
+                metadata.getInt(KEY_WIDTH),
+                requiredWidth));
         appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
-        return builder.toString();
-      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT:
+        yield builder.toString();
+      }
+      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT -> {
         builder.append(
             String.format(
                 locale,
@@ -391,8 +414,9 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
                 metadata.getInt(KEY_CUSTOMIZED_REQUIRED_WIDTH),
                 metadata.getInt(KEY_CUSTOMIZED_REQUIRED_HEIGHT)));
         appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
-        return builder.toString();
-      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_HEIGHT:
+        yield builder.toString();
+      }
+      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_HEIGHT -> {
         builder.append(
             String.format(
                 locale,
@@ -401,8 +425,9 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
                 metadata.getInt(KEY_HEIGHT),
                 metadata.getInt(KEY_CUSTOMIZED_REQUIRED_HEIGHT)));
         appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
-        return builder.toString();
-      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH:
+        yield builder.toString();
+      }
+      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH -> {
         builder.append(
             String.format(
                 locale,
@@ -411,10 +436,10 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
                 metadata.getInt(KEY_WIDTH),
                 metadata.getInt(KEY_CUSTOMIZED_REQUIRED_WIDTH)));
         appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
-        return builder.toString();
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+        yield builder.toString();
+      }
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   @Override
@@ -425,17 +450,16 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
       return generated;
     }
 
-    switch (resultId) {
-      case RESULT_ID_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT:
-      case RESULT_ID_SMALL_TOUCH_TARGET_HEIGHT:
-      case RESULT_ID_SMALL_TOUCH_TARGET_WIDTH:
-      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT:
-      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH:
-      case RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_HEIGHT:
-        return StringManager.getString(locale, "result_message_brief_small_touch_target");
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT,
+          RESULT_ID_SMALL_TOUCH_TARGET_HEIGHT,
+          RESULT_ID_SMALL_TOUCH_TARGET_WIDTH,
+          RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH_AND_HEIGHT,
+          RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_WIDTH,
+          RESULT_ID_CUSTOMIZED_SMALL_TOUCH_TARGET_HEIGHT ->
+          StringManager.getString(locale, "result_message_brief_small_touch_target");
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   /**
@@ -454,7 +478,8 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    */
 
   @Override
-  public @Nullable Double getSecondaryPriority(AccessibilityHierarchyCheckResult result) {
+  @Nullable
+  public Double getSecondaryPriority(AccessibilityHierarchyCheckResult result) {
     ResultMetadata meta = result.getMetadata();
     if (meta == null) {
       return null;
@@ -476,15 +501,14 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
     return StringManager.getString(locale, "check_title_touch_target_size");
   }
 
-  private static @Nullable String generateMessageForResultId(Locale locale, int resultId) {
-    switch (resultId) {
-      case RESULT_ID_NOT_CLICKABLE:
-        return StringManager.getString(locale, "result_message_not_clickable");
-      case RESULT_ID_NOT_VISIBLE:
-        return StringManager.getString(locale, "result_message_not_visible");
-      default:
-        return null;
-    }
+  @Nullable
+  private static String generateMessageForResultId(Locale locale, int resultId) {
+    return switch (resultId) {
+      case RESULT_ID_NOT_CLICKABLE ->
+          StringManager.getString(locale, "result_message_not_clickable");
+      case RESULT_ID_NOT_VISIBLE -> StringManager.getString(locale, "result_message_not_visible");
+      default -> null;
+    };
   }
 
   /**
@@ -497,8 +521,12 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
   private static Point getMinimumAllowableSizeForView(
       ViewHierarchyElement view, @Nullable Parameters parameters) {
     Rect bounds = view.getBoundsInScreen();
-    Metrics realMetrics = view.getWindow().getAccessibilityHierarchy().getDeviceState()
-        .getDefaultDisplayInfo().getRealMetrics();
+    Metrics realMetrics =
+        view.getWindow()
+            .getAccessibilityHierarchy()
+            .getDeviceState()
+            .getDefaultDisplayInfo()
+            .getRealMetrics();
 
     final int touchTargetMinWidth;
     final int touchTargetMinHeight;
@@ -562,7 +590,14 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    * density}, rounding the result of such conversion.
    */
   private static boolean meetsRequiredSize(
-      Rect boundingRectInPx, Point requiredSizeInDp, float density) {
+      Rect boundingRectInPx, Point requiredSizeInDp, float density, int sdk) {
+    if (sdk > LEGACY_TARGET_CALCULATION_MAX_SDK) {
+      // Ceil is use instead of round so if something is 47.3 dp it becomes 48. b/364734140
+      return ((int) Math.ceil(boundingRectInPx.getWidth() / density) >= requiredSizeInDp.getX())
+          && ((int) Math.ceil(boundingRectInPx.getHeight() / density) >= requiredSizeInDp.getY());
+    }
+    // The new calculation creates issues with older SDKs that should be removed from support soon
+    // so they are worth time investing more into.
     return (Math.round(boundingRectInPx.getWidth() / density) >= requiredSizeInDp.getX())
         && (Math.round(boundingRectInPx.getHeight() / density) >= requiredSizeInDp.getY());
   }
@@ -580,9 +615,9 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    * meet the required size represented by {@code requiredSizeInDp}
    */
   private static boolean hasTouchDelegateOfRequiredSize(
-      ViewHierarchyElement view, Point requiredSizeInDp, float density) {
+      ViewHierarchyElement view, Point requiredSizeInDp, float density, int sdk) {
     for (Rect hitRect : view.getTouchDelegateBounds()) {
-      if (meetsRequiredSize(hitRect, requiredSizeInDp, density)) {
+      if (meetsRequiredSize(hitRect, requiredSizeInDp, density, sdk)) {
         return true;
       }
     }
@@ -593,7 +628,8 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    * Returns the largest hit-Rect (by area) in screen coordinates (px units) associated with {@code
    * view}, or {@code null} if no hit-Rects are used
    */
-  private static @Nullable Rect getLargestTouchDelegateHitRect(ViewHierarchyElement view) {
+  @Nullable
+  private static Rect getLargestTouchDelegateHitRect(ViewHierarchyElement view) {
     int largestArea = -1;
     Rect largestHitRect = null;
     for (Rect hitRect : view.getTouchDelegateBounds()) {
@@ -612,12 +648,13 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    *
    * @param view the {@link ViewHierarchyElement} to evaluate
    * @return {@code true} if an ancestor has a {@link android.view.TouchDelegate} set, {@code false}
-   * if no delegate is set or if this could not be determined.
+   *     if no delegate is set or if this could not be determined.
    */
   private static boolean hasAncestorWithTouchDelegate(ViewHierarchyElement view) {
-    for (ViewHierarchyElement evalView = view.getParentView(); evalView != null;
+    for (ViewHierarchyElement evalView = view.getParentView();
+        evalView != null;
         evalView = evalView.getParentView()) {
-      if (TRUE.equals(evalView.hasTouchDelegate())) {
+      if (Objects.equals(evalView.hasTouchDelegate(), true)) {
         return true;
       }
     }
@@ -635,13 +672,11 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    */
   private static boolean hasQualifyingClickableAncestor(
       ViewHierarchyElement view, @Nullable Parameters parameters) {
-    boolean isTargetClickable = TRUE.equals(view.isClickable());
-    boolean isTargetLongClickable = TRUE.equals(view.isLongClickable());
     ViewHierarchyElement evalView = view.getParentView();
 
     while (evalView != null) {
-      if ((TRUE.equals(evalView.isClickable()) && isTargetClickable)
-          || (TRUE.equals(evalView.isLongClickable()) && isTargetLongClickable)) {
+      if ((evalView.isClickable() && view.isClickable())
+          || (evalView.isLongClickable() && view.isLongClickable())) {
         Point requiredSize = getMinimumAllowableSizeForView(evalView, parameters);
         Rect bounds = evalView.getBoundsInScreen();
         if (!evalView.checkInstanceOf(ABS_LIST_VIEW_CLASS_NAME)
@@ -663,10 +698,10 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
    * @param requiredSize a {@link Point} representing the minimum required size of {@code view}
    * @param density the display density
    * @return {@code true} if {@code view}'s size is reduced due to the size of one of its ancestor
-   * views, or {@code false} if it is not or this could not be determined.
+   *     views, or {@code false} if it is not or this could not be determined.
    */
-  private static boolean hasQualifyingClippingAncestor(ViewHierarchyElement view,
-      Point requiredSize, float density) {
+  private static boolean hasQualifyingClippingAncestor(
+      ViewHierarchyElement view, Point requiredSize, float density) {
     Integer rawNonclippedHeight = view.getNonclippedHeight();
     Integer rawNonclippedWidth = view.getNonclippedWidth();
     if ((rawNonclippedHeight == null) || (rawNonclippedWidth == null)) {
@@ -728,11 +763,13 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
                   resultMetadata.getInt(KEY_HIT_RECT_WIDTH),
                   resultMetadata.getInt(KEY_HIT_RECT_HEIGHT)));
     } else if (hasDelegate) {
-      builder.append(' ')
+      builder
+          .append(' ')
           .append(StringManager.getString(locale, "result_message_addendum_touch_delegate"));
     }
     if (isWebContent) {
-      builder.append(' ')
+      builder
+          .append(' ')
           .append(StringManager.getString(locale, "result_message_addendum_web_touch_target_size"));
     } else if (hasClickableAncestor) {
       // The Web content addendum should supersede more-generic ancestor clickability information
@@ -741,10 +778,14 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
           .append(StringManager.getString(locale, "result_message_addendum_clickable_ancestor"));
     }
     if (isClippedByAncestor) {
-      builder.append(' ').append(String.format(locale,
-          StringManager.getString(locale, "result_message_addendum_clipped_by_ancestor"),
-          resultMetadata.getInt(KEY_NONCLIPPED_WIDTH),
-          resultMetadata.getInt(KEY_NONCLIPPED_HEIGHT)));
+      builder
+          .append(' ')
+          .append(
+              String.format(
+                  locale,
+                  StringManager.getString(locale, "result_message_addendum_clipped_by_ancestor"),
+                  resultMetadata.getInt(KEY_NONCLIPPED_WIDTH),
+                  resultMetadata.getInt(KEY_NONCLIPPED_HEIGHT)));
     }
     if (isAgainstScrollableEdge) {
       builder

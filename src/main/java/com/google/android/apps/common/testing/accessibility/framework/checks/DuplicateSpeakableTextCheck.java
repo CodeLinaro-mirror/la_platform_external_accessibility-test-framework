@@ -16,25 +16,22 @@ package com.google.android.apps.common.testing.accessibility.framework.checks;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
-import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
 import com.google.android.apps.common.testing.accessibility.framework.HashMapResultMetadata;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils;
-import com.google.android.apps.common.testing.accessibility.framework.replacements.TextUtils;
 import com.google.android.apps.common.testing.accessibility.framework.strings.StringManager;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchy;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
+import com.google.common.collect.ImmutableMap;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * If two Views in a hierarchy have the same speakable text, that could be confusing for users. Two
@@ -45,15 +42,19 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public class DuplicateSpeakableTextCheck extends AccessibilityHierarchyCheck {
   /** Result when two clickable views have the same speakable text. */
   public static final int RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT = 1;
+
   /** Result when two non-clickable views have the same speakable text. */
   public static final int RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT = 2;
+
   /** [Legacy] Info result containing a clickable view's speakable text. */
   public static final int RESULT_ID_CLICKABLE_SPEAKABLE_TEXT = 3;
+
   /** [Legacy] Info result containing a non-clickable view's speakable text. */
   public static final int RESULT_ID_NON_CLICKABLE_SPEAKABLE_TEXT = 4;
 
   /** Result metadata key for a view's speakable text {@link String} */
   public static final String KEY_SPEAKABLE_TEXT = "KEY_SPEAKABLE_TEXT";
+
   /** Result metadata key for the {@code int} number of other views with the same speakable text. */
   public static final String KEY_CONFLICTING_VIEW_COUNT = "KEY_CONFLICTING_VIEW_COUNT";
 
@@ -72,17 +73,20 @@ public class DuplicateSpeakableTextCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
 
-    /* Find all text and the views that have that text throughout the full hierarchy */
-    Map<String, List<ViewHierarchyElement>> textToViewMap =
-        getSpeakableTextToViewMap(
+    /* Find all speakable text and the views that have that speakable text throughout the full
+     * hierarchy */
+    ImmutableMap<String, List<ViewHierarchyElement>> speakableTextToViewMap =
+        ViewHierarchyElementUtils.getSpeakableTextToViewMap(
             hierarchy.getActiveWindow().getAllViews(), hierarchy.getDeviceState().getLocale());
 
-    /* Deal with any duplicated text */
-    for (String speakableText : textToViewMap.keySet()) {
-      if (textToViewMap.get(speakableText).size() < 2) {
-        continue; // Text is not duplicated
+    /* Deal with any duplicated speakable text */
+    for (String speakableText : speakableTextToViewMap.keySet()) {
+      List<ViewHierarchyElement> viewsWithSameSpeakableText =
+          checkNotNull(speakableTextToViewMap.get(speakableText));
+      if (viewsWithSameSpeakableText.size() < 2) {
+        continue; // Speakable text is not duplicated
       }
 
       // We've found duplicated text. Sort the Views into clickable and non-clickable if they're
@@ -91,9 +95,9 @@ public class DuplicateSpeakableTextCheck extends AccessibilityHierarchyCheck {
       List<ViewHierarchyElement> nonClickableViews = new ArrayList<>();
       List<? extends ViewHierarchyElement> viewsToEval =
           (fromRoot != null) ? fromRoot.getSelfAndAllDescendants() : null;
-      for (ViewHierarchyElement view : textToViewMap.get(speakableText)) {
+      for (ViewHierarchyElement view : viewsWithSameSpeakableText) {
         if ((viewsToEval == null) || viewsToEval.contains(view)) {
-          if (Boolean.TRUE.equals(view.isClickable())) {
+          if (view.isClickable()) {
             clickableViews.add(view);
           } else {
             nonClickableViews.add(view);
@@ -104,35 +108,25 @@ public class DuplicateSpeakableTextCheck extends AccessibilityHierarchyCheck {
       if (!clickableViews.isEmpty()) {
         /* Display warning */
         ResultMetadata resultMetadata = new HashMapResultMetadata();
-        resultMetadata.putString(
-            KEY_SPEAKABLE_TEXT, speakableText);
-        resultMetadata.putInt(KEY_CONFLICTING_VIEW_COUNT,
-            (clickableViews.size() + nonClickableViews.size() - 1));
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.WARNING,
-            clickableViews.get(0),
-            RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT,
-            resultMetadata));
+        resultMetadata.putString(KEY_SPEAKABLE_TEXT, speakableText);
+        resultMetadata.putInt(
+            KEY_CONFLICTING_VIEW_COUNT, (clickableViews.size() + nonClickableViews.size() - 1));
+        results.addWarning(
+            clickableViews.get(0), RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT, resultMetadata);
         clickableViews.remove(0);
       } else if (!nonClickableViews.isEmpty()) {
         /* Only duplication is on non-clickable views */
         ResultMetadata resultMetadata = new HashMapResultMetadata();
-        resultMetadata.putString(
-            KEY_SPEAKABLE_TEXT, speakableText);
-        resultMetadata.putInt(KEY_CONFLICTING_VIEW_COUNT,
-            (clickableViews.size() + nonClickableViews.size() - 1));
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.INFO,
-            nonClickableViews.get(0),
-            RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT,
-            resultMetadata));
+        resultMetadata.putString(KEY_SPEAKABLE_TEXT, speakableText);
+        resultMetadata.putInt(
+            KEY_CONFLICTING_VIEW_COUNT, (clickableViews.size() + nonClickableViews.size() - 1));
+        results.addInfo(
+            nonClickableViews.get(0), RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT, resultMetadata);
         nonClickableViews.remove(0);
       }
     }
 
-    return results;
+    return results.getResults();
   }
 
   @Override
@@ -140,47 +134,49 @@ public class DuplicateSpeakableTextCheck extends AccessibilityHierarchyCheck {
       Locale locale, int resultId, @Nullable ResultMetadata metadata) {
     // For each of the following result IDs, metadata will have been set on the result.
     checkNotNull(metadata);
-    switch (resultId) {
-      case RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT:
-        return String.format(locale,
-            StringManager.getString(locale, "result_message_same_speakable_text"),
-            StringManager.getString(locale, "clickable"),
-            metadata.getString(KEY_SPEAKABLE_TEXT),
-            metadata.getInt(KEY_CONFLICTING_VIEW_COUNT));
-      case RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT:
-        return String.format(locale,
-            StringManager.getString(locale, "result_message_same_speakable_text"),
-            StringManager.getString(locale, "non_clickable"),
-            metadata.getString(KEY_SPEAKABLE_TEXT),
-            metadata.getInt(KEY_CONFLICTING_VIEW_COUNT));
+    return switch (resultId) {
+      case RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_same_speakable_text"),
+              StringManager.getString(locale, "clickable"),
+              metadata.getString(KEY_SPEAKABLE_TEXT),
+              metadata.getInt(KEY_CONFLICTING_VIEW_COUNT));
+      case RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_same_speakable_text"),
+              StringManager.getString(locale, "non_clickable"),
+              metadata.getString(KEY_SPEAKABLE_TEXT),
+              metadata.getInt(KEY_CONFLICTING_VIEW_COUNT));
       // Legacy
-      case RESULT_ID_CLICKABLE_SPEAKABLE_TEXT:
-        return String.format(locale,
-            StringManager.getString(locale, "result_message_speakable_text"),
-            StringManager.getString(locale, "clickable"),
-            metadata.getString(KEY_SPEAKABLE_TEXT));
-      case RESULT_ID_NON_CLICKABLE_SPEAKABLE_TEXT:
-        return String.format(locale,
-            StringManager.getString(locale, "result_message_speakable_text"),
-            StringManager.getString(locale, "non_clickable"),
-            metadata.getString(KEY_SPEAKABLE_TEXT));
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+      case RESULT_ID_CLICKABLE_SPEAKABLE_TEXT ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_speakable_text"),
+              StringManager.getString(locale, "clickable"),
+              metadata.getString(KEY_SPEAKABLE_TEXT));
+      case RESULT_ID_NON_CLICKABLE_SPEAKABLE_TEXT ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_speakable_text"),
+              StringManager.getString(locale, "non_clickable"),
+              metadata.getString(KEY_SPEAKABLE_TEXT));
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   @Override
   public String getShortMessageForResultData(
       Locale locale, int resultId, @Nullable ResultMetadata metadata) {
-    switch (resultId) {
-      case RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT:
-      case RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT:
-      case RESULT_ID_CLICKABLE_SPEAKABLE_TEXT:
-      case RESULT_ID_NON_CLICKABLE_SPEAKABLE_TEXT:
-        return StringManager.getString(locale, "result_message_brief_same_speakable_text");
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT,
+          RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT,
+          RESULT_ID_CLICKABLE_SPEAKABLE_TEXT,
+          RESULT_ID_NON_CLICKABLE_SPEAKABLE_TEXT ->
+          StringManager.getString(locale, "result_message_brief_same_speakable_text");
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   /**
@@ -190,47 +186,18 @@ public class DuplicateSpeakableTextCheck extends AccessibilityHierarchyCheck {
    * repetitions, the higher the priority.
    */
   @Override
-  public @Nullable Double getSecondaryPriority(AccessibilityHierarchyCheckResult result) {
+  @Nullable
+  public Double getSecondaryPriority(AccessibilityHierarchyCheckResult result) {
     ResultMetadata metadata = result.getMetadata();
-    switch (result.getResultId()) {
-      case RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT:
-      case RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT:
-        return (double) checkNotNull(metadata).getInt(KEY_CONFLICTING_VIEW_COUNT, 0);
-      default:
-        return null;
-    }
+    return switch (result.getResultId()) {
+      case RESULT_ID_CLICKABLE_SAME_SPEAKABLE_TEXT, RESULT_ID_NON_CLICKABLE_SAME_SPEAKABLE_TEXT ->
+          (double) checkNotNull(metadata).getInt(KEY_CONFLICTING_VIEW_COUNT, 0);
+      default -> null;
+    };
   }
 
   @Override
   public String getTitleMessage(Locale locale) {
     return StringManager.getString(locale, "check_title_duplicate_speakable_text");
-  }
-
-  /**
-   * @param allViews Set of views to index by their speakable text
-   * @return map from speakable text to all views with that speakable text
-   */
-  private Map<String, List<ViewHierarchyElement>> getSpeakableTextToViewMap(
-      Collection<? extends ViewHierarchyElement> allViews, Locale locale) {
-    Map<String, List<ViewHierarchyElement>> textToViewMap = new HashMap<>();
-
-    for (ViewHierarchyElement view : allViews) {
-      if (!ViewHierarchyElementUtils.shouldFocusView(view)) {
-        // If the screen reader won't focus the control, the description is unimportant
-        continue;
-      }
-
-      String speakableText =
-          ViewHierarchyElementUtils.getSpeakableTextForElement(view, locale).toString().trim();
-      if (TextUtils.isEmpty(speakableText)) {
-        continue;
-      }
-
-      if (!textToViewMap.containsKey(speakableText)) {
-        textToViewMap.put(speakableText, new ArrayList<ViewHierarchyElement>());
-      }
-      textToViewMap.get(speakableText).add(view);
-    }
-    return textToViewMap;
   }
 }

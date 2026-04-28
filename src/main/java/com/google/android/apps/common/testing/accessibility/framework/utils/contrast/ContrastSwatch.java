@@ -17,10 +17,13 @@
 package com.google.android.apps.common.testing.accessibility.framework.utils.contrast;
 
 import static com.google.common.base.Preconditions.checkNotNull;
+import static java.util.Map.Entry.comparingByValue;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Iterables;
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -28,7 +31,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Represents a section of a screenshot bitmap and its associated color and contrast data. */
 public class ContrastSwatch {
@@ -54,15 +56,38 @@ public class ContrastSwatch {
    * @param multipleForegroundColors if multiple foreground colors should be identified
    */
   public ContrastSwatch(Image image, boolean multipleForegroundColors) {
-    separatedColors = processSwatch(image, multipleForegroundColors);
+    this(image, multipleForegroundColors, ImmutableList.of(), ImmutableList.of());
+  }
+
+  private ContrastSwatch(
+      Image image,
+      boolean multipleForegroundColors,
+      List<Integer> explicitForegroundColors,
+      List<Integer> explicitBackgroundColors) {
+    separatedColors =
+        processSwatch(
+            image, multipleForegroundColors, explicitForegroundColors, explicitBackgroundColors);
+  }
+
+  public static Builder newBuilder(Image image) {
+    return new Builder(image);
   }
 
   /** Compute the background and foreground colors and luminance for the image. */
-  private static SeparatedColors processSwatch(Image image, boolean multipleForegroundColors) {
+  private static SeparatedColors processSwatch(
+      Image image,
+      boolean multipleForegroundColors,
+      List<Integer> explicitForegroundColors,
+      List<Integer> explicitBackgroundColors) {
     int[] pixels = image.getPixels();
     ColorHistogram colorHistogram = new ColorHistogram(pixels);
     int imageSize = pixels.length;
-    return separateColors(colorHistogram, imageSize, multipleForegroundColors);
+    return separateColors(
+        colorHistogram,
+        imageSize,
+        multipleForegroundColors,
+        explicitForegroundColors,
+        explicitBackgroundColors);
   }
 
   /**
@@ -72,7 +97,11 @@ public class ContrastSwatch {
    * @param imageSize total number of pixels in the image
    */
   private static SeparatedColors separateColors(
-      ColorHistogram colorHistogram, int imageSize, boolean multipleForegroundColors) {
+      ColorHistogram colorHistogram,
+      int imageSize,
+      boolean multipleForegroundColors,
+      List<Integer> explicitForegroundColors,
+      List<Integer> explicitBackgroundColors) {
     if (colorHistogram.getColors().isEmpty()) {
       // An empty histogram indicates we've encountered a 0px area image.
       return new SeparatedColors(Color.BLACK);
@@ -87,11 +116,13 @@ public class ContrastSwatch {
     double averageLuminance = colorHistogram.calculateAverageLuminance();
 
     if (multipleForegroundColors) {
+      // Future work: Consider passing in explicit foreground and/or background colors.
       return separateColorsUsingMultipleForegroundMethod(
           colorHistogram, averageLuminance, imageSize);
     }
 
-    return separateColorsUsingSingleForegroundMethod(colorHistogram, averageLuminance);
+    return separateColorsUsingSingleForegroundMethod(
+        colorHistogram, averageLuminance, explicitForegroundColors, explicitBackgroundColors);
   }
 
   private static SeparatedColors separateColorsUsingMultipleForegroundMethod(
@@ -110,7 +141,8 @@ public class ContrastSwatch {
     // Sort colors with a max heap.
     final PriorityQueue<Map.Entry<Integer, Integer>> frequencyMaxHeap =
         new PriorityQueue<>(
-            dominantColorHistogram.getColors().size(), (a, b) -> (b.getValue() - a.getValue()));
+            dominantColorHistogram.getColors().size(),
+            comparingByValue((leftProperty, rightProperty) -> (rightProperty - leftProperty)));
     for (Map.Entry<Integer, Integer> entry : dominantColorHistogram.entrySet()) {
       frequencyMaxHeap.offer(entry);
     }
@@ -127,14 +159,21 @@ public class ContrastSwatch {
     if (foregroundColors.isEmpty()) {
       return new SeparatedColors(backgroundColor);
     }
-    return new SeparatedColors(backgroundColor, foregroundColors);
+    return new SeparatedColors(
+        backgroundColor,
+        foregroundColors,
+        /* backgroundIsEstimated= */ true,
+        /* foregroundIsEstimated= */ true);
   }
 
   private static SeparatedColors separateColorsUsingSingleForegroundMethod(
-      ColorHistogram colorHistogram, double averageLuminance) {
+      ColorHistogram colorHistogram,
+      double averageLuminance,
+      List<Integer> explicitForegroundColors,
+      List<Integer> explicitBackgroundColors) {
 
-    // Select the most common color with above average luminance, and the most common color with
-    // below average luminance as our background and foreground colors.
+    // Identify the most common color with above average luminance and the most common color with
+    // below average luminance.
     int lowLuminanceColor = -1;
     int highLuminanceColor = -1;
     int maxLowLuminanceFrequency = 0;
@@ -151,7 +190,40 @@ public class ContrastSwatch {
         highLuminanceColor = color;
       }
     }
-    // Background luminance is that which occurs more frequently
+
+    // If the explicit foreground color is known, take the color with the highest frequency to be
+    // the background.
+    if (explicitForegroundColors.size() == 1) {
+      int foregroundColor = explicitForegroundColors.get(0);
+      int backgroundColor =
+          (maxLowLuminanceFrequency > maxHighLuminanceFrequency)
+              ? lowLuminanceColor
+              : highLuminanceColor;
+      return new SeparatedColors(
+          backgroundColor,
+          foregroundColor,
+          /* backgroundIsEstimated= */ true,
+          /* foregroundIsEstimated= */ false);
+    }
+
+    // If the explicit background color is known, take the color with the highest frequency on the
+    // other side of average luminance to be the foreground.
+    if (explicitBackgroundColors.size() == 1) {
+      int backgroundColor = explicitBackgroundColors.get(0);
+      int foregroundColor =
+          (ContrastUtils.calculateLuminance(backgroundColor) > averageLuminance)
+              ? lowLuminanceColor
+              : highLuminanceColor;
+      return new SeparatedColors(
+          backgroundColor,
+          foregroundColor,
+          /* backgroundIsEstimated= */ false,
+          /* foregroundIsEstimated= */ true);
+    }
+
+    // When neither color is known explicitly, take the color with the highest frequency to be the
+    // background and the color with the highest frequency on the other side of average luminance to
+    // be the foreground.
     int backgroundColor;
     int foregroundColor;
     if (maxHighLuminanceFrequency > maxLowLuminanceFrequency) {
@@ -161,7 +233,11 @@ public class ContrastSwatch {
       backgroundColor = lowLuminanceColor;
       foregroundColor = highLuminanceColor;
     }
-    return new SeparatedColors(backgroundColor, foregroundColor);
+    return new SeparatedColors(
+        backgroundColor,
+        foregroundColor,
+        /* backgroundIsEstimated= */ true,
+        /* foregroundIsEstimated= */ true);
   }
 
   /**
@@ -184,7 +260,9 @@ public class ContrastSwatch {
         dominantColorsList.add(entry);
       }
     }
-    Collections.sort(dominantColorsList, (a, b) -> (b.getValue() - a.getValue()));
+    Collections.sort(
+        dominantColorsList,
+        comparingByValue((leftProperty, rightProperty) -> (rightProperty - leftProperty)));
 
     // Combine similar colors
     for (Map.Entry<Integer, Integer> entry : dominantColorsList) {
@@ -247,6 +325,14 @@ public class ContrastSwatch {
     return separatedColors.getForegroundColors();
   }
 
+  public boolean isBackgroundEstimated() {
+    return separatedColors.isBackgroundEstimated();
+  }
+
+  public boolean isForegroundEstimated() {
+    return separatedColors.isForegroundEstimated();
+  }
+
   public double getBackgroundLuminance() {
     return ContrastUtils.calculateLuminance(getBackgroundColor());
   }
@@ -273,8 +359,7 @@ public class ContrastSwatch {
 
     // Two-decimal digits of precision for the contrast ratio
     double backgroundLuminance = getBackgroundLuminance();
-    List<Double> foregroundLuminances = getForegroundLuminances();
-    for (Double element : foregroundLuminances) {
+    for (Double element : getForegroundLuminances()) {
       contrastRatios.add(
           Math.round(ContrastUtils.calculateContrastRatio(backgroundLuminance, element) * 100.0d)
               / 100.0d);
@@ -294,25 +379,86 @@ public class ContrastSwatch {
         + "}";
   }
 
+  /** Builder for ContrastSwatch. */
+  public static class Builder {
+    private boolean multipleForegroundColors = false;
+    private ImmutableList<Integer> explicitForegroundColors = ImmutableList.of();
+    private ImmutableList<Integer> explicitBackgroundColors = ImmutableList.of();
+    private final Image image;
+
+    public Builder(Image image) {
+      this.image = image;
+    }
+
+    public ContrastSwatch build() {
+      return new ContrastSwatch(
+          image, multipleForegroundColors, explicitForegroundColors, explicitBackgroundColors);
+    }
+
+    @CanIgnoreReturnValue
+    public Builder identifyMultipleForegroundColors(boolean enabled) {
+      this.multipleForegroundColors = enabled;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder setExplicitForegroundColors(ImmutableList<Integer> colors) {
+      // Ignore explicit colors that are not opaque because we don't know how they will appear on
+      // the screen.
+      this.explicitForegroundColors =
+          ImmutableList.<Integer>builder().addAll(Iterables.filter(colors, this::isOpaque)).build();
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder setExplicitBackgroundColors(ImmutableList<Integer> colors) {
+      // Ignore explicit colors that are not opaque because we don't know how they will appear on
+      // the screen.
+      this.explicitBackgroundColors =
+          ImmutableList.<Integer>builder().addAll(Iterables.filter(colors, this::isOpaque)).build();
+      return this;
+    }
+
+    private boolean isOpaque(int color) {
+      return Color.alpha(color) == 255;
+    }
+  }
+
   private static class SeparatedColors {
 
     private final int backgroundColor;
     private final ImmutableList<Integer> foregroundColors;
+    private final boolean backgroundIsEstimated;
+    private final boolean foregroundIsEstimated;
 
     /** Constructs an instance with the foreground and background having the same color. */
     SeparatedColors(int singleColor) {
-      this(singleColor, singleColor);
+      this(singleColor, singleColor, true, true);
     }
 
     /** Constructs an instance with a background color and a single foreground color. */
-    SeparatedColors(int backgroundColor, int foregroundColor) {
-      this(backgroundColor, ImmutableList.of(foregroundColor));
+    SeparatedColors(
+        int backgroundColor,
+        int foregroundColor,
+        boolean backgroundIsEstimated,
+        boolean foregroundIsEstimated) {
+      this(
+          backgroundColor,
+          ImmutableList.of(foregroundColor),
+          backgroundIsEstimated,
+          foregroundIsEstimated);
     }
 
     /** Constructs an instance with a background color and multiple foreground colors. */
-    SeparatedColors(int backgroundColor, List<Integer> foregroundColors) {
+    SeparatedColors(
+        int backgroundColor,
+        List<Integer> foregroundColors,
+        boolean backgroundIsEstimated,
+        boolean foregroundIsEstimated) {
       this.backgroundColor = backgroundColor;
       this.foregroundColors = ImmutableList.copyOf(foregroundColors);
+      this.backgroundIsEstimated = backgroundIsEstimated;
+      this.foregroundIsEstimated = foregroundIsEstimated;
     }
 
     int getBackgroundColor() {
@@ -321,6 +467,14 @@ public class ContrastSwatch {
 
     ImmutableList<Integer> getForegroundColors() {
       return foregroundColors;
+    }
+
+    boolean isBackgroundEstimated() {
+      return backgroundIsEstimated;
+    }
+
+    boolean isForegroundEstimated() {
+      return foregroundIsEstimated;
     }
   }
 
@@ -346,11 +500,6 @@ public class ContrastSwatch {
     /** Returns each color paired with its count. The keys are colors, */
     ImmutableSet<Map.Entry<Integer, Integer>> entrySet() {
       return colorHistogram.entrySet();
-    }
-
-    @Nullable
-    Integer getCount(int color) {
-      return colorHistogram.get(color);
     }
 
     /**

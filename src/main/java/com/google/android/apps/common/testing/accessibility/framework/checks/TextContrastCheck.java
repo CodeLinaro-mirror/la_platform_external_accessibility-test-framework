@@ -15,21 +15,27 @@
 package com.google.android.apps.common.testing.accessibility.framework.checks;
 
 import static com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils.isPotentiallyObscured;
+import static com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils.unionRects;
 import static com.google.common.base.Preconditions.checkNotNull;
 import static com.google.common.base.Preconditions.checkState;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
+import static java.util.stream.Collectors.toCollection;
 
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResultWithImage;
 import com.google.android.apps.common.testing.accessibility.framework.HashMapResultMetadata;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.QuestionHandler;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils;
+import com.google.android.apps.common.testing.accessibility.framework.ViewObscurationDetector;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Rect;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Span;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.SpannableString;
@@ -42,107 +48,144 @@ import com.google.android.apps.common.testing.accessibility.framework.utils.cont
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.ContrastSwatch;
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.ContrastUtils;
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.Image;
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.collect.Collections2;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Range;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.util.Objects;
+import java.util.function.Function;
 
 /** Check that ensures text content has sufficient contrast against its background */
 public class TextContrastCheck extends AccessibilityHierarchyCheck {
 
   /** Result when the view is not visible. */
   public static final int RESULT_ID_NOT_VISIBLE = 1;
+
   /** Result when the view is not a {@link TextView}. */
   public static final int RESULT_ID_NOT_TEXT_VIEW = 2;
+
   /** Result when the {@link TextView} is empty. */
   public static final int RESULT_ID_TEXTVIEW_EMPTY = 3;
+
   /** Result when the view's text color could not be obtained. */
   public static final int RESULT_ID_COULD_NOT_GET_TEXT_COLOR = 4;
+
   /** Result when the view's background color could not be obtained. */
   public static final int RESULT_ID_COULD_NOT_GET_BACKGROUND_COLOR = 5;
+
   /** Legacy result when the view's text is not opaque. */
   public static final int RESULT_ID_TEXT_MUST_BE_OPAQUE = 6;
+
   /** Result when the view's background is not opaque. */
   public static final int RESULT_ID_BACKGROUND_MUST_BE_OPAQUE = 7;
+
   /** Result when the view's contrast is insufficient based on opaque text/background. */
   public static final int RESULT_ID_TEXTVIEW_CONTRAST_NOT_SUFFICIENT = 8;
+
   /** Result when the heuristic evaluation could not obtain a screenshot. */
   public static final int RESULT_ID_HEURISTIC_COULD_NOT_GET_SCREENCAPTURE = 9;
+
   /** Result when the view is not completely within the screenshot. */
   public static final int RESULT_ID_VIEW_NOT_WITHIN_SCREENCAPTURE = 10;
+
   /** Result when the view's contrast is insufficient based on heuristic evaluation. */
   public static final int RESULT_ID_TEXTVIEW_HEURISTIC_CONTRAST_NOT_SUFFICIENT = 11;
+
   /** Result when the view's contrast is between the small text ratio and the large text ratio. */
   public static final int RESULT_ID_TEXTVIEW_HEURISTIC_CONTRAST_BORDERLINE = 12;
+
   /** Result when the evaluated element was determined to be not enabled */
   public static final int RESULT_ID_NOT_ENABLED = 13;
+
   /** Result when the evaluated element's screen capture data was determined to be hidden */
   public static final int RESULT_ID_SCREENCAPTURE_DATA_HIDDEN = 14;
+
   /**
    * Result when the view's contrast is insufficient based on heuristic evaluation which uses
    * user-defined heuristic contrast ratio.
    */
   public static final int RESULT_ID_CUSTOMIZED_TEXTVIEW_HEURISTIC_CONTRAST_NOT_SUFFICIENT = 15;
+
   /** Result when the evaluated element's screen capture has a uniform color */
   public static final int RESULT_ID_SCREENCAPTURE_UNIFORM_COLOR = 16;
+
   /**
    * Result when the view's contrast is insufficient based on opaque text/background using
    * user-defined contrast ratio.
    */
   public static final int RESULT_ID_CUSTOMIZED_TEXTVIEW_CONTRAST_NOT_SUFFICIENT = 22;
+
   /**
-   * Result when the view's upper bound of contrast ratio for a non-opqaue background is
+   * Result when the view's upper bound of contrast ratio for a non-opaque background is
    * insufficient.
    */
   public static final int RESULT_ID_TEXTVIEW_UPPER_BOUND_CONTRAST_NOT_SUFFICIENT = 23;
+
   /**
-   * Result when the view's lower bound of contrast ratio for a non-opqaue background is
+   * Result when the view's lower bound of contrast ratio for a non-opaque background is
    * insufficient.
    */
   public static final int RESULT_ID_TEXTVIEW_LOWER_BOUND_CONTRAST_NOT_SUFFICIENT = 24;
+
   /**
-   * Result when the view's upper bound of contrast ratio for a non-opqaue background is
+   * Result when the view's upper bound of contrast ratio for a non-opaque background is
    * insufficient using user-defined contrast ratio.
    */
   public static final int RESULT_ID_CUSTOMIZED_TEXTVIEW_UPPER_BOUND_CONTRAST_NOT_SUFFICIENT = 25;
+
   /**
-   * Result when the view's lower bound of contrast ratio for a non-opqaue background is
+   * Result when the view's lower bound of contrast ratio for a non-opaque background is
    * insufficient using user-defined contrast ratio.
    */
   public static final int RESULT_ID_CUSTOMIZED_TEXTVIEW_LOWER_BOUND_CONTRAST_NOT_SUFFICIENT = 26;
 
+  /** Result when the view is obscured by other on-screen content. */
+  public static final int RESULT_ID_OBSURED = 27;
+
+  /** Result when the view is not opaque. */
+  public static final int RESULT_ID_VIEW_NOT_OPAQUE = 28;
+
   /** Result metadata key for the {@code int} color of the view's background. */
   public static final String KEY_BACKGROUND_COLOR = "KEY_BACKGROUND_COLOR";
+
   /** Result metadata key for the {@code int} (0-100)% opacity of the view's background. */
   public static final String KEY_BACKGROUND_OPACITY = "KEY_BACKGROUND_OPACITY";
+
   /** Result metadata key for the {@code double} computed contrast ratio of the view. */
   public static final String KEY_CONTRAST_RATIO = "KEY_CONTRAST_RATIO";
+
   /** Result metadata key for the {@code int} color of the view's foreground. */
   public static final String KEY_FOREGROUND_COLOR = "KEY_FOREGROUND_COLOR";
+
   /** Result metadata key for the {@code String} substring of text corresponding to the result. */
   public static final String KEY_RESULT_TEXT_SUBSTRING = "KEY_RESULT_TEXT_SUBSTRING";
+
   /** Result metadata key for the {@code double} required contrast ratio for this view. */
   public static final String KEY_REQUIRED_CONTRAST_RATIO = "KEY_REQUIRED_CONTRAST_RATIO";
+
   /**
    * Result metadata key for the {@code double} user-defined heuristic contrast ratio for this view.
    */
   public static final String KEY_CUSTOMIZED_HEURISTIC_CONTRAST_RATIO =
       "KEY_CUSTOMIZED_HEURISTIC_CONTRAST_RATIO";
+
   /** Result metadata key for the {@code String} bounds of the screenshot. */
   public static final String KEY_SCREENSHOT_BOUNDS_STRING = "KEY_SCREENSHOT_BOUNDS_STRING";
+
   /** Result metadata key for the {@code int} color of the view's text. */
   public static final String KEY_TEXT_COLOR = "KEY_TEXT_COLOR";
+
   /** Result metadata key for the {@code int} (0-100)% opacity of the view's text. */
   public static final String KEY_TEXT_OPACITY = "KEY_TEXT_OPACITY";
+
   /** Result metadata key for {@code double} required contrast ratio for large text. */
   public static final String KEY_TOLERANT_CONTRAST_RATIO = "KEY_TOLERANT_CONTRAST_RATIO";
+
   /** Result metadata key for the {@code String} bounds of the view. */
   public static final String KEY_VIEW_BOUNDS_STRING = "KEY_VIEW_BOUNDS_STRING";
+
   /**
    * Result metadata key for a {@code boolean} which is {@code true} iff the view is determined to
    * be touching the scrollable edge of a scrollable container.
@@ -151,10 +194,19 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
 
   /** Result metadata key for the {@code ArrayList<String>} foreground colors of the view. */
   public static final String KEY_ADDITIONAL_FOREGROUND_COLORS = "KEY_ADDITIONAL_FOREGROUND_COLORS";
+
   /** Result metadata key for the {@code ArrayList<String>} computed contrast ratio. */
   public static final String KEY_ADDITIONAL_CONTRAST_RATIOS = "KEY_ADDITIONAL_CONTRAST_RATIOS";
+
   /** Result metadata key for whether the view may be obscured by other on-screen content. */
   public static final String KEY_IS_POTENTIALLY_OBSCURED = "KEY_IS_POTENTIALLY_OBSCURED";
+
+  /** Result metadata key for whether the foreground color was heuristically estimated. */
+  public static final String KEY_IS_FOREGROUND_ESTIMATED = "KEY_IS_FOREGROUND_ESTIMATED";
+
+  /** Result metadata key for whether the background color was heuristically estimated. */
+  public static final String KEY_IS_BACKGROUND_ESTIMATED = "KEY_IS_BACKGROUND_ESTIMATED";
+
   /**
    * Result metadata key for a {@code boolean} which is {@code true} iff the view's text size is
    * available and the text size is considered to be large.
@@ -174,6 +226,8 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
 
   private static final int OPAQUE_ALPHA = 255;
 
+  private static final float FLOAT_TOLERANCE = 1e-5f;
+
   @Override
   protected String getHelpTopic() {
     return "7158390"; // Color contrast
@@ -189,17 +243,11 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement view : viewsToEval) {
-      if (!Boolean.TRUE.equals(view.isVisibleToUser())) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NOT_VISIBLE,
-                /* metadata= */ null));
+      if (!Objects.equals(view.isVisibleToUser(), true)) {
+        results.addNotRun(view, RESULT_ID_NOT_VISIBLE);
         continue;
       }
 
@@ -208,39 +256,21 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
               && view.getTextCharacterLocations().isEmpty())) {
         // Only evaluate contrast for instances of TextView, or instances of Switch when character
         // locations are known.
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NOT_TEXT_VIEW,
-                /* metadata= */ null));
+        results.addNotRun(view, RESULT_ID_NOT_TEXT_VIEW);
         continue;
       }
 
       if (TextUtils.isEmpty(view.getText()) && TextUtils.isEmpty(view.getHintText())) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_TEXTVIEW_EMPTY,
-                /* metadata= */ null));
+        results.addNotRun(view, RESULT_ID_TEXTVIEW_EMPTY);
         continue;
       }
 
       if (!view.isEnabled()) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NOT_ENABLED,
-                /* metadata= */ null));
+        results.addNotRun(view, RESULT_ID_NOT_ENABLED);
         continue;
       }
 
-      ImmutableList<AccessibilityHierarchyCheckResult> lightweightResults =
+      List<AccessibilityHierarchyCheckResult> lightweightResults =
           attemptLightweightEval(view, parameters);
 
       boolean runHeavyWeightEval = false;
@@ -271,7 +301,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
       }
     }
 
-    return results;
+    return results.getResults();
   }
 
   @Override
@@ -458,6 +488,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
     }
   }
 
+  @SuppressWarnings("TraditionalSwitchExpression")
   @Override
   public String getShortMessageForResultData(
       Locale locale, int resultId, @Nullable ResultMetadata metadata) {
@@ -466,13 +497,13 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
       return generated;
     }
 
-    switch (resultId) {
+    return switch (resultId) {
       case RESULT_ID_TEXT_MUST_BE_OPAQUE:
-        return StringManager.getString(locale, "result_message_text_must_be_opaque");
+        yield StringManager.getString(locale, "result_message_text_must_be_opaque");
       case RESULT_ID_BACKGROUND_MUST_BE_OPAQUE:
-        return StringManager.getString(locale, "result_message_background_must_be_opaque");
+        yield StringManager.getString(locale, "result_message_background_must_be_opaque");
       case RESULT_ID_VIEW_NOT_WITHIN_SCREENCAPTURE:
-        return StringManager.getString(locale, "result_message_no_screencapture"); // Close enough
+        yield StringManager.getString(locale, "result_message_no_screencapture"); // Close enough
       case RESULT_ID_TEXTVIEW_CONTRAST_NOT_SUFFICIENT:
       case RESULT_ID_CUSTOMIZED_TEXTVIEW_CONTRAST_NOT_SUFFICIENT:
       case RESULT_ID_TEXTVIEW_HEURISTIC_CONTRAST_NOT_SUFFICIENT:
@@ -482,10 +513,10 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
       case RESULT_ID_CUSTOMIZED_TEXTVIEW_UPPER_BOUND_CONTRAST_NOT_SUFFICIENT:
       case RESULT_ID_TEXTVIEW_LOWER_BOUND_CONTRAST_NOT_SUFFICIENT:
       case RESULT_ID_CUSTOMIZED_TEXTVIEW_LOWER_BOUND_CONTRAST_NOT_SUFFICIENT:
-        return StringManager.getString(locale, "result_message_brief_text_contrast_not_sufficient");
+        yield StringManager.getString(locale, "result_message_brief_text_contrast_not_sufficient");
       default:
         throw new IllegalStateException("Unsupported result id");
-    }
+    };
   }
 
   /**
@@ -495,24 +526,24 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
    * for a given required contrast ratio, decreasing contrast gives a higher priority.
    */
   @Override
-  public @Nullable Double getSecondaryPriority(AccessibilityHierarchyCheckResult result) {
+  @Nullable
+  public Double getSecondaryPriority(AccessibilityHierarchyCheckResult result) {
     ResultMetadata metadata = result.getMetadata();
-    switch (result.getResultId()) {
-      case RESULT_ID_TEXTVIEW_CONTRAST_NOT_SUFFICIENT:
-      case RESULT_ID_TEXTVIEW_HEURISTIC_CONTRAST_NOT_SUFFICIENT:
-      case RESULT_ID_TEXTVIEW_HEURISTIC_CONTRAST_BORDERLINE:
-      case RESULT_ID_TEXTVIEW_UPPER_BOUND_CONTRAST_NOT_SUFFICIENT:
-      case RESULT_ID_CUSTOMIZED_TEXTVIEW_UPPER_BOUND_CONTRAST_NOT_SUFFICIENT:
-      case RESULT_ID_TEXTVIEW_LOWER_BOUND_CONTRAST_NOT_SUFFICIENT:
-      case RESULT_ID_CUSTOMIZED_TEXTVIEW_LOWER_BOUND_CONTRAST_NOT_SUFFICIENT:
-        return checkNotNull(metadata).getDouble(KEY_REQUIRED_CONTRAST_RATIO, 0.0)
-            - checkNotNull(metadata).getDouble(KEY_CONTRAST_RATIO, 0.0);
-      case RESULT_ID_CUSTOMIZED_TEXTVIEW_HEURISTIC_CONTRAST_NOT_SUFFICIENT:
-        return checkNotNull(metadata).getDouble(KEY_CUSTOMIZED_HEURISTIC_CONTRAST_RATIO, 0)
-            - checkNotNull(metadata).getDouble(KEY_CONTRAST_RATIO, 0.0);
-      default:
-        return null;
-    }
+    return switch (result.getResultId()) {
+      case RESULT_ID_TEXTVIEW_CONTRAST_NOT_SUFFICIENT,
+          RESULT_ID_TEXTVIEW_HEURISTIC_CONTRAST_NOT_SUFFICIENT,
+          RESULT_ID_TEXTVIEW_HEURISTIC_CONTRAST_BORDERLINE,
+          RESULT_ID_TEXTVIEW_UPPER_BOUND_CONTRAST_NOT_SUFFICIENT,
+          RESULT_ID_CUSTOMIZED_TEXTVIEW_UPPER_BOUND_CONTRAST_NOT_SUFFICIENT,
+          RESULT_ID_TEXTVIEW_LOWER_BOUND_CONTRAST_NOT_SUFFICIENT,
+          RESULT_ID_CUSTOMIZED_TEXTVIEW_LOWER_BOUND_CONTRAST_NOT_SUFFICIENT ->
+          checkNotNull(metadata).getDouble(KEY_REQUIRED_CONTRAST_RATIO, 0.0)
+              - checkNotNull(metadata).getDouble(KEY_CONTRAST_RATIO, 0.0);
+      case RESULT_ID_CUSTOMIZED_TEXTVIEW_HEURISTIC_CONTRAST_NOT_SUFFICIENT ->
+          checkNotNull(metadata).getDouble(KEY_CUSTOMIZED_HEURISTIC_CONTRAST_RATIO, 0)
+              - checkNotNull(metadata).getDouble(KEY_CONTRAST_RATIO, 0.0);
+      default -> null;
+    };
   }
 
   @Override
@@ -520,34 +551,36 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
     return StringManager.getString(locale, "check_title_text_contrast");
   }
 
-  private static @Nullable String generateMessageForResultId(Locale locale, int resultId) {
-    switch (resultId) {
-      case RESULT_ID_NOT_VISIBLE:
-        return StringManager.getString(locale, "result_message_not_visible");
-      case RESULT_ID_NOT_TEXT_VIEW:
-        return StringManager.getString(locale, "result_message_not_text_view");
-      case RESULT_ID_NOT_ENABLED:
-        return StringManager.getString(locale, "result_message_not_enabled");
-      case RESULT_ID_TEXTVIEW_EMPTY:
-        return StringManager.getString(locale, "result_message_textview_empty");
-      case RESULT_ID_COULD_NOT_GET_TEXT_COLOR:
-        return StringManager.getString(locale, "result_message_could_not_get_text_color");
-      case RESULT_ID_COULD_NOT_GET_BACKGROUND_COLOR:
-        return StringManager.getString(locale, "result_message_could_not_get_background_color");
-      case RESULT_ID_HEURISTIC_COULD_NOT_GET_SCREENCAPTURE:
-        return StringManager.getString(locale, "result_message_no_screencapture");
-      case RESULT_ID_SCREENCAPTURE_DATA_HIDDEN:
-        return StringManager.getString(locale, "result_message_screencapture_data_hidden");
-      case RESULT_ID_SCREENCAPTURE_UNIFORM_COLOR:
-        return StringManager.getString(locale, "result_message_screencapture_uniform_color");
-      default:
-        return null;
-    }
+  @Nullable
+  private static String generateMessageForResultId(Locale locale, int resultId) {
+    return switch (resultId) {
+      case RESULT_ID_NOT_VISIBLE -> StringManager.getString(locale, "result_message_not_visible");
+      case RESULT_ID_NOT_TEXT_VIEW ->
+          StringManager.getString(locale, "result_message_not_text_view");
+      case RESULT_ID_NOT_ENABLED -> StringManager.getString(locale, "result_message_not_enabled");
+      case RESULT_ID_TEXTVIEW_EMPTY ->
+          StringManager.getString(locale, "result_message_textview_empty");
+      case RESULT_ID_COULD_NOT_GET_TEXT_COLOR ->
+          StringManager.getString(locale, "result_message_could_not_get_text_color");
+      case RESULT_ID_COULD_NOT_GET_BACKGROUND_COLOR ->
+          StringManager.getString(locale, "result_message_could_not_get_background_color");
+      case RESULT_ID_HEURISTIC_COULD_NOT_GET_SCREENCAPTURE ->
+          StringManager.getString(locale, "result_message_no_screencapture");
+      case RESULT_ID_SCREENCAPTURE_DATA_HIDDEN ->
+          StringManager.getString(locale, "result_message_screencapture_data_hidden");
+      case RESULT_ID_SCREENCAPTURE_UNIFORM_COLOR ->
+          StringManager.getString(locale, "result_message_screencapture_uniform_color");
+      case RESULT_ID_OBSURED ->
+          StringManager.getString(locale, "result_message_obscured_by_other_content");
+      case RESULT_ID_VIEW_NOT_OPAQUE ->
+          StringManager.getString(locale, "result_message_not_opaque");
+      default -> null;
+    };
   }
 
   /**
    * Checks if a view has any foreground color present in the text. It can be the color obtained
-   * directly from the text or the color obtained from foreground color spans.
+   * directly from the text, the color obtained from foreground color spans, or a link text color.
    *
    * @param view The {@link ViewHierarchyElement} to check
    * @param text The text span to check for foreground color spans
@@ -563,6 +596,9 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
       if (span instanceof Spans.ForegroundColorSpan) {
         return true;
       }
+    }
+    if (view.getLinkTextColor() != null && hasAnyClickableSpan(text)) {
+      return true;
     }
     return false;
   }
@@ -590,45 +626,88 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
   }
 
   /**
-   * Computes a list of foreground color ranges in a view. Each element is a foreground color along
-   * with the range in which that color is present. The list is continuous in terms of the range. If
-   * colored span detection is disabled, only the primary text color is present in the output list.
+   * Computes a list of foreground color ranges in a view. Each element is the color of a
+   * ForegroundColorSpan, the link text color (if a ClickableSpan is present), or the text color,
+   * along with the range in which that color is present. The list is continuous in terms of the
+   * range.
    *
-   * @param text The text span to check for foreground color spans
+   * @param text The text span to check for foreground colors
    * @param textColor The primary text color obtained from a view
+   * @param linkTextColor The link text color obtained from a view
    * @return a list of {@link ColorRangeInfo} containing all foreground color ranges in a view
    */
   private static ImmutableList<ColorRangeInfo> getForegroundColorRangeInfos(
-      SpannableString text, @Nullable Integer textColor) {
-    return getColorRangeInfos(text, Spans.ForegroundColorSpan.class, textColor);
+      SpannableString text, @Nullable Integer textColor, @Nullable Integer linkTextColor) {
+    List<Span> spansOfInterest =
+        text.getSpans().stream()
+            .filter(
+                span ->
+                    (span instanceof Spans.ForegroundColorSpan)
+                        || (linkTextColor != null && span instanceof Spans.ClickableSpan))
+            .collect(toCollection(ArrayList::new));
+    Function<Span, Integer> colorExtractor =
+        span -> {
+          if (span instanceof Spans.ForegroundColorSpan foregroundColorSpan) {
+            return foregroundColorSpan.getForegroundColor();
+          }
+          if (linkTextColor != null && span instanceof Spans.ClickableSpan) {
+            return linkTextColor;
+          }
+          throw new IllegalArgumentException("Unexpected Span type");
+        };
+    return getColorRangeInfos(text, spansOfInterest, colorExtractor, textColor);
   }
 
   /**
-   * Computes a list of background color ranges in a view. Each element is a background color along
-   * with the range in which that color is present. The list is continuous in terms of the range. If
-   * colored span detection is disabled, only the primary background color is present in the output
-   * list.
+   * Computes a list of background color ranges in a view. Each element is either the color of a
+   * BackgroundColorSpan or the background drawable color, along with the range in which that color
+   * is present. The list is continuous in terms of the range.
    *
-   * @param text The text span to check for background color spans
+   * @param text The text span to check for background colors
    * @param backgroundDrawableColor The primary background color obtained from a view
    * @return a list of {@link ColorRangeInfo} containing all background color ranges in a view
    */
   private static ImmutableList<ColorRangeInfo> getBackgroundColorRangeInfos(
       SpannableString text, @Nullable Integer backgroundDrawableColor) {
-    return getColorRangeInfos(text, Spans.BackgroundColorSpan.class, backgroundDrawableColor);
+    List<Span> spansOfInterest =
+        text.getSpans().stream()
+            .filter(Spans.BackgroundColorSpan.class::isInstance)
+            .collect(toCollection(ArrayList::new));
+    Function<Span, Integer> colorExtractor =
+        span -> {
+          if (span instanceof Spans.BackgroundColorSpan backgroundColorSpan) {
+            return backgroundColorSpan.getBackgroundColor();
+          }
+          throw new IllegalArgumentException("Unexpected Span type");
+        };
+    return getColorRangeInfos(text, spansOfInterest, colorExtractor, backgroundDrawableColor);
   }
 
+  /**
+   * Computes a list of color ranges for the text. Each element is a color along with the range in
+   * which that color is present. The list is continuous in terms of the range.
+   *
+   * <p>If the text does not contain any special spans then the result will be a single element with
+   * a range covering the entire text and the color being the defaultColor.
+   *
+   * @param text The text span to check for color spans
+   * @param spansOfInterest The spans for which to compute color ranges
+   * @param colorExtractor A function that extracts the desiredcolor from a span
+   * @param defaultColor The primary color obtained from a view
+   * @return a list of {@link ColorRangeInfo} containing all color ranges in a view
+   */
   private static ImmutableList<ColorRangeInfo> getColorRangeInfos(
-      SpannableString text, Class<? extends Span> clazz, @Nullable Integer defaultColor) {
+      SpannableString text,
+      List<Span> spansOfInterest,
+      Function<Span, Integer> colorExtractor,
+      @Nullable Integer defaultColor) {
     ArrayList<ColorRangeInfo> colorRangeInfos =
         Lists.newArrayList(new ColorRangeInfo(0, text.length(), defaultColor));
-    ArrayList<Span> filteredSpans =
-        Lists.newArrayList(Collections2.filter(text.getSpans(), clazz::isInstance));
-    if (filteredSpans.isEmpty()) {
+    if (spansOfInterest.isEmpty()) {
       return ImmutableList.copyOf(colorRangeInfos);
     }
 
-    for (Span span : filteredSpans) {
+    for (Span span : spansOfInterest) {
       int start = span.getStart();
       int end = span.getEnd();
 
@@ -655,7 +734,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
         colorRangeInfos.add(
             ptr++, new ColorRangeInfo(startRange.getStart(), start, startRange.getColor()));
       }
-      colorRangeInfos.add(ptr++, new ColorRangeInfo(start, end, getSpanColor(span)));
+      colorRangeInfos.add(ptr++, new ColorRangeInfo(start, end, colorExtractor.apply(span)));
       if (end < endRange.getEnd()) {
         colorRangeInfos.add(ptr, new ColorRangeInfo(end, endRange.getEnd(), endRange.getColor()));
       }
@@ -664,15 +743,23 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
     return ImmutableList.copyOf(colorRangeInfos);
   }
 
-  /** Gets the color of a foreground or background color span. */
-  private static int getSpanColor(Span span) {
-    if (span instanceof Spans.ForegroundColorSpan) {
-      return ((Spans.ForegroundColorSpan) span).getForegroundColor();
-    }
-    if (span instanceof Spans.BackgroundColorSpan) {
-      return ((Spans.BackgroundColorSpan) span).getBackgroundColor();
-    }
-    throw new IllegalArgumentException("Unexpected Span type");
+  /**
+   * Computes a list of color pairs for the text.
+   *
+   * @param text The text span to check for foreground colors
+   * @param textColor The primary text color obtained from a view
+   * @param linkTextColor The link text color obtained from a view
+   * @param backgroundDrawableColor The primary background color obtained from a view
+   */
+  @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+  static ImmutableList<ColorPair> getColorPairs(
+      SpannableString text,
+      @Nullable Integer textColor,
+      @Nullable Integer linkTextColor,
+      @Nullable Integer backgroundDrawableColor) {
+    return getColorPairs(
+        getForegroundColorRangeInfos(text, textColor, linkTextColor),
+        getBackgroundColorRangeInfos(text, backgroundDrawableColor));
   }
 
   /**
@@ -723,42 +810,40 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
    * @return a list of {@link AccessibilityHierarchyCheckResult} describing the results of the
    *     lightweight evaluation, or empty list if there is sufficient text contrast.
    */
-  private ImmutableList<AccessibilityHierarchyCheckResult> attemptLightweightEval(
+  private List<AccessibilityHierarchyCheckResult> attemptLightweightEval(
       ViewHierarchyElement view, @Nullable Parameters parameters) {
+
     SpannableString text = TextUtils.isEmpty(view.getText()) ? view.getHintText() : view.getText();
     if (text == null) {
       return ImmutableList.of();
     }
 
-    // Skip the check if no foreground colors are detected.
+    // Skip the lightweight eval if no foreground colors are detected.
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
     if (!hasAnyForegroundColor(view, text)) {
-      return ImmutableList.of(
-          new AccessibilityHierarchyCheckResult(
-              CHECK_CLASS,
-              AccessibilityCheckResultType.NOT_RUN,
-              view,
-              RESULT_ID_COULD_NOT_GET_TEXT_COLOR,
-              /* metadata= */ null));
+      results.addNotRun(view, RESULT_ID_COULD_NOT_GET_TEXT_COLOR);
+      return results.getResults();
     }
 
-    // Skip the check if no background colors are detected.
+    // Skip the lightweight eval if no background colors are detected.
     if (!hasAnyBackgroundColor(view, text)) {
-      return ImmutableList.of(
-          new AccessibilityHierarchyCheckResult(
-              CHECK_CLASS,
-              AccessibilityCheckResultType.NOT_RUN,
-              view,
-              RESULT_ID_COULD_NOT_GET_BACKGROUND_COLOR,
-              /* metadata= */ null));
+      results.addNotRun(view, RESULT_ID_COULD_NOT_GET_BACKGROUND_COLOR);
+      return results.getResults();
+    }
+
+    // Skip the lightweight eval if the view is not opaque.
+    if (view.getAlpha() != null && view.getAlpha() < 1.0f - FLOAT_TOLERANCE) {
+      results.addNotRun(view, RESULT_ID_VIEW_NOT_OPAQUE);
     }
 
     // Find all the foreground and background color pairs in the view text.
     ImmutableList<ColorPair> colorPairs =
         getColorPairs(
-            getForegroundColorRangeInfos(text, getForegroundColor(view)),
-            getBackgroundColorRangeInfos(text, view.getBackgroundDrawableColor()));
+            text,
+            getForegroundColor(view),
+            view.getLinkTextColor(),
+            view.getBackgroundDrawableColor());
 
-    ImmutableList.Builder<AccessibilityHierarchyCheckResult> results = ImmutableList.builder();
     for (ColorPair colorPair : colorPairs) {
       Integer foregroundColor = colorPair.getForegroundColor();
       Integer backgroundColor = colorPair.getBackgroundColor();
@@ -783,13 +868,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
         resultMetadata.putInt(KEY_TEXT_COLOR, foregroundColor);
         resultMetadata.putInt(KEY_BACKGROUND_COLOR, backgroundColor);
 
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_BACKGROUND_MUST_BE_OPAQUE,
-                resultMetadata));
+        results.addNotRun(view, RESULT_ID_BACKGROUND_MUST_BE_OPAQUE, resultMetadata);
         continue;
       }
       // Obtain the alpha blended text color and calculate the contrast ratio.
@@ -797,7 +876,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
       double contrastRatio =
           ContrastUtils.calculateContrastRatio(compositeTextColor, backgroundColor);
       double requiredContrast =
-          Boolean.TRUE.equals(isLargeText(view))
+          Objects.equals(isLargeText(view), true)
               ? ContrastUtils.CONTRAST_RATIO_WCAG_LARGE_TEXT
               : ContrastUtils.CONTRAST_RATIO_WCAG_NORMAL_TEXT;
       // Set the required contrast ratio to a customized value if provided.
@@ -818,18 +897,15 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
         resultMetadata.putInt(KEY_TEXT_COLOR, foregroundColor);
         resultMetadata.putInt(KEY_BACKGROUND_COLOR, backgroundColor);
 
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.ERROR,
-                view,
-                (customizedHeuristicContrastRatio == null)
-                    ? RESULT_ID_TEXTVIEW_CONTRAST_NOT_SUFFICIENT
-                    : RESULT_ID_CUSTOMIZED_TEXTVIEW_CONTRAST_NOT_SUFFICIENT,
-                resultMetadata));
+        results.addError(
+            view,
+            (customizedHeuristicContrastRatio == null)
+                ? RESULT_ID_TEXTVIEW_CONTRAST_NOT_SUFFICIENT
+                : RESULT_ID_CUSTOMIZED_TEXTVIEW_CONTRAST_NOT_SUFFICIENT,
+            resultMetadata);
       }
     }
-    return results.build();
+    return results.getResults();
   }
 
   /**
@@ -842,7 +918,8 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
    * @return an {@link AccessibilityHierarchyCheckResult} describing the results of the heavyweight
    *     evaluation, or {@code null} if there is sufficient text contrast.
    */
-  private @Nullable AccessibilityHierarchyCheckResult attemptHeavyweightEval(
+  @Nullable
+  private AccessibilityHierarchyCheckResult attemptHeavyweightEval(
       ViewHierarchyElement view, @Nullable Parameters parameters) {
     Image screenCapture = (parameters == null) ? null : parameters.getScreenCapture();
     if (screenCapture == null) {
@@ -855,7 +932,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
     }
     Rect screenCaptureBounds = new Rect(0, 0, screenCapture.getWidth(), screenCapture.getHeight());
     Rect viewBounds = view.getBoundsInScreen();
-    Rect textCharacterBounds = getTextCharacterBounds(view);
+    Rect textCharacterBounds = unionRects(view.getTextCharacterLocations());
     if (!textCharacterBounds.isEmpty()
         && screenCaptureBounds.contains(textCharacterBounds)
 
@@ -878,17 +955,30 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
           resultMetadata);
     }
 
+    if (ViewObscurationDetector.isTextObscured(view)) {
+      return new AccessibilityHierarchyCheckResult(
+          CHECK_CLASS,
+          AccessibilityCheckResultType.NOT_RUN,
+          view,
+          RESULT_ID_OBSURED,
+          /* metadata= */ null);
+    }
+
     // viewBounds cannot be out of bounds because the bounds were checked above.
     Image viewImage = crop(screenCapture, viewBounds);
     ContrastSwatch contrastSwatch =
         getContrastSwatch(
             viewImage,
-            (parameters == null) ? null : parameters.getEnableEnhancedContrastEvaluation());
+            (parameters != null)
+                && Objects.equals(parameters.getEnableEnhancedContrastEvaluation(), true),
+            getExplicitForegroundColors(view),
+            getExplicitBackgroundColors(view));
     ResultMetadata resultMetadata = new HashMapResultMetadata();
     if (view.isAgainstScrollableEdge()) {
       resultMetadata.putBoolean(KEY_IS_AGAINST_SCROLLABLE_EDGE, true);
     }
-    int foreground = contrastSwatch.getForegroundColors().get(0);
+    ImmutableList<Integer> foregroundColors = contrastSwatch.getForegroundColors();
+    int foreground = foregroundColors.get(0);
     int background = contrastSwatch.getBackgroundColor();
 
     if (background == foreground) {
@@ -905,10 +995,11 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
           resultMetadata);
     }
 
-    ImmutableList<Integer> foregroundColors = contrastSwatch.getForegroundColors();
     ImmutableList<Double> contrastRatios = contrastSwatch.getContrastRatios();
     ArrayList<Integer> lowForegroundColors = new ArrayList<>();
     ArrayList<Double> lowContrastRatios = new ArrayList<>();
+    resultMetadata.putBoolean(KEY_IS_FOREGROUND_ESTIMATED, contrastSwatch.isForegroundEstimated());
+    resultMetadata.putBoolean(KEY_IS_BACKGROUND_ESTIMATED, contrastSwatch.isBackgroundEstimated());
 
     Double customizedHeuristicContrastRatio =
         (parameters == null) ? null : parameters.getCustomTextContrastRatio();
@@ -1000,6 +1091,18 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
     return null;
   }
 
+  /** Returns a list of the element's explicit foreground colors. The list may be empty. */
+  private static ImmutableList<Integer> getExplicitForegroundColors(ViewHierarchyElement view) {
+    Integer color = getForegroundColor(view);
+    return (color != null) ? ImmutableList.of(color) : ImmutableList.of();
+  }
+
+  /** Returns a list of the element's explicit background colors. The list may be empty. */
+  private static ImmutableList<Integer> getExplicitBackgroundColors(ViewHierarchyElement view) {
+    Integer color = view.getBackgroundDrawableColor();
+    return (color != null) ? ImmutableList.of(color) : ImmutableList.of();
+  }
+
   /**
    * Performs contrast evaluation on the provided {@code view} by calculating the maximum & minimum
    * contrast ratios for a non-opaque background. We cannot obtain the exact contrast ratio for
@@ -1020,7 +1123,8 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
    * @return an {@link AccessibilityHierarchyCheckResult} describing the results of the contrast
    *     range evaluation, or {@code null} if there is sufficient text contrast.
    */
-  private @Nullable AccessibilityHierarchyCheckResult attemptContrastRangeEval(
+  @Nullable
+  private AccessibilityHierarchyCheckResult attemptContrastRangeEval(
       ViewHierarchyElement view,
       @Nullable Parameters parameters,
       AccessibilityHierarchyCheckResult lightweightResult) {
@@ -1039,7 +1143,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
     }
 
     double requiredContrast =
-        Boolean.TRUE.equals(isLargeText(view))
+        Objects.equals(isLargeText(view), true)
             ? ContrastUtils.CONTRAST_RATIO_WCAG_LARGE_TEXT
             : ContrastUtils.CONTRAST_RATIO_WCAG_NORMAL_TEXT;
     Double customizedHeuristicContrastRatio =
@@ -1084,27 +1188,15 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
 
   @VisibleForTesting
   ContrastSwatch getContrastSwatch(
-      Image image, @Nullable Boolean enableEnhancedContrastEvaluation) {
-    return new ContrastSwatch(image, Boolean.TRUE.equals(enableEnhancedContrastEvaluation));
-  }
-
-  private Rect getTextCharacterBounds(ViewHierarchyElement view) {
-    List<Rect> characterLocations = view.getTextCharacterLocations();
-    if (characterLocations.isEmpty()) {
-      return Rect.EMPTY;
-    }
-
-    int minLeft = Integer.MAX_VALUE;
-    int minTop = Integer.MAX_VALUE;
-    int maxRight = Integer.MIN_VALUE;
-    int maxBottom = Integer.MIN_VALUE;
-    for (Rect rect : characterLocations) {
-      minLeft = min(minLeft, rect.getLeft());
-      minTop = min(minTop, rect.getTop());
-      maxRight = max(maxRight, rect.getRight());
-      maxBottom = max(maxBottom, rect.getBottom());
-    }
-    return new Rect(minLeft, minTop, maxRight, maxBottom);
+      Image image,
+      boolean identifyMultipleForegroundColors,
+      ImmutableList<Integer> explicitForegroundColors,
+      ImmutableList<Integer> explicitBackgroundColors) {
+    return ContrastSwatch.newBuilder(image)
+        .identifyMultipleForegroundColors(identifyMultipleForegroundColors)
+        .setExplicitForegroundColors(explicitForegroundColors)
+        .setExplicitBackgroundColors(explicitBackgroundColors)
+        .build();
   }
 
   private Image crop(Image screenCapture, Rect viewBounds) {
@@ -1126,7 +1218,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
       @Nullable Image viewImage) {
     if ((viewImage != null)
         && (parameters != null)
-        && Boolean.TRUE.equals(parameters.getSaveViewImages())) {
+        && Objects.equals(parameters.getSaveViewImages(), true)) {
       return new AccessibilityHierarchyCheckResultWithImage(
           CHECK_CLASS, type, view, resultId, metadata, viewImage);
     } else {
@@ -1200,31 +1292,42 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
     }
   }
 
-  private static @Nullable Boolean isLargeText(ViewHierarchyElement view) {
+  @Nullable
+  private static Boolean isLargeText(ViewHierarchyElement view) {
     Float textSize = view.getTextSize();
     if (textSize == null) {
       return null;
     }
 
+    float textSizeInDp = calculateTextSizeInDp(textSize, view);
+    int style = (view.getTypefaceStyle() != null) ? view.getTypefaceStyle() : TYPEFACE_NORMAL;
+    return (textSizeInDp >= ContrastUtils.WCAG_LARGE_TEXT_MIN_SIZE)
+        || ((textSizeInDp >= ContrastUtils.WCAG_LARGE_BOLD_TEXT_MIN_SIZE)
+            && ((style & TYPEFACE_BOLD) != 0));
+  }
+
+  private static float calculateTextSizeInDp(float textSizePx, ViewHierarchyElement view) {
     float density =
         view.getWindow()
             .getAccessibilityHierarchy()
             .getDeviceState()
             .getDefaultDisplayInfo()
             .getMetricsWithoutDecoration()
-            .getScaledDensity();
-    float dpSize = textSize / density;
-    int style = (view.getTypefaceStyle() != null) ? view.getTypefaceStyle() : TYPEFACE_NORMAL;
-    return (dpSize >= ContrastUtils.WCAG_LARGE_TEXT_MIN_SIZE)
-        || ((dpSize >= ContrastUtils.WCAG_LARGE_BOLD_TEXT_MIN_SIZE)
-            && ((style & TYPEFACE_BOLD) != 0));
+            .getDensity();
+    return textSizePx / density;
+  }
+
+  /** Returns true if the given text has at least one ClickableSpan. */
+  private static boolean hasAnyClickableSpan(SpannableString text) {
+    return text.getSpans().stream().anyMatch(span -> span instanceof Spans.ClickableSpan);
   }
 
   /**
    * Returns the current color selected to paint the text or the hint of the given {@link
    * ViewHierarchyElement}.
    */
-  private static @Nullable Integer getForegroundColor(ViewHierarchyElement view) {
+  @Nullable
+  private static Integer getForegroundColor(ViewHierarchyElement view) {
     return TextUtils.isEmpty(view.getText()) ? view.getHintTextColor() : view.getTextColor();
   }
 
@@ -1232,8 +1335,8 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
   static final class ColorPair {
     private final int start;
     private final int end;
-    private final @Nullable Integer fgColor;
-    private final @Nullable Integer bgColor;
+    @Nullable private final Integer fgColor;
+    @Nullable private final Integer bgColor;
 
     ColorPair(int start, int end, @Nullable Integer fgColor, @Nullable Integer bgColor) {
       this.start = start;
@@ -1269,7 +1372,7 @@ public class TextContrastCheck extends AccessibilityHierarchyCheck {
   static final class ColorRangeInfo {
     private final int start;
     private final int end;
-    private final @Nullable Integer color;
+    @Nullable private final Integer color;
 
     ColorRangeInfo(int start, int end, @Nullable Integer color) {
       this.start = start;

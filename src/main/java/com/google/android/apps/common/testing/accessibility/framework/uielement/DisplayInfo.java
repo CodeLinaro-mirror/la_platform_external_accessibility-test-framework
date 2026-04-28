@@ -13,12 +13,11 @@
  */
 package com.google.android.apps.common.testing.accessibility.framework.uielement;
 
-import static com.google.common.base.Preconditions.checkNotNull;
-
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.proto.AccessibilityHierarchyProtos.DisplayInfoMetricsProto;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.proto.AccessibilityHierarchyProtos.DisplayInfoProto;
 import com.google.errorprone.annotations.Immutable;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Representation of a {@link android.view.Display}
@@ -29,17 +28,19 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 @Immutable
 public class DisplayInfo {
 
-  private final @Nullable Metrics metricsWithoutDecoration;
-  private final @Nullable Metrics realMetrics;
+  private final Metrics metricsWithoutDecoration;
+  @Nullable private final Metrics realMetrics;
 
   DisplayInfo(DisplayInfoProto fromProto) {
-    this.metricsWithoutDecoration = new Metrics(fromProto.getMetricsWithoutDecoration());
-    this.realMetrics = fromProto.hasRealMetrics() ? new Metrics(fromProto.getRealMetrics()) : null;
+    this(
+        new Metrics(fromProto.getMetricsWithoutDecoration()),
+        fromProto.hasRealMetrics() ? new Metrics(fromProto.getRealMetrics()) : null);
   }
 
-  protected DisplayInfo() {
-    this.metricsWithoutDecoration = null;
-    this.realMetrics = null;
+  @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+  public DisplayInfo(Metrics metricsWithoutDecoration, @Nullable Metrics realMetrics) {
+    this.metricsWithoutDecoration = metricsWithoutDecoration;
+    this.realMetrics = realMetrics;
   }
 
   /**
@@ -48,7 +49,6 @@ public class DisplayInfo {
    * @see android.view.Display#getMetrics(android.util.DisplayMetrics)
    */
   public Metrics getMetricsWithoutDecoration() {
-    checkNotNull(metricsWithoutDecoration);
     return metricsWithoutDecoration;
   }
 
@@ -58,14 +58,15 @@ public class DisplayInfo {
    *     don't support resolution of real metrics.
    * @see android.view.Display#getRealMetrics(android.util.DisplayMetrics)
    */
-  public @Nullable Metrics getRealMetrics() {
+  @Nullable
+  public Metrics getRealMetrics() {
     return realMetrics;
   }
 
   DisplayInfoProto toProto() {
-    checkNotNull(metricsWithoutDecoration);
-    DisplayInfoProto.Builder builder = DisplayInfoProto.newBuilder();
-    builder.setMetricsWithoutDecoration(metricsWithoutDecoration.toProto());
+    DisplayInfoProto.Builder builder =
+        DisplayInfoProto.newBuilder()
+            .setMetricsWithoutDecoration(metricsWithoutDecoration.toProto());
     if (realMetrics != null) {
       builder.setRealMetrics(realMetrics.toProto());
     }
@@ -84,7 +85,8 @@ public class DisplayInfo {
     protected final int heightPixels;
     protected final int widthPixels;
 
-    Metrics(
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
+    public Metrics(
         float density,
         float scaledDensity,
         float xDpi,
@@ -116,7 +118,12 @@ public class DisplayInfo {
       return density;
     }
 
-    /** See {@link android.util.DisplayMetrics#scaledDensity}. */
+    /**
+     * See {@link android.util.DisplayMetrics#scaledDensity}.
+     *
+     * @deprecated in API 34.
+     */
+    @Deprecated
     public float getScaledDensity() {
       return scaledDensity;
     }
