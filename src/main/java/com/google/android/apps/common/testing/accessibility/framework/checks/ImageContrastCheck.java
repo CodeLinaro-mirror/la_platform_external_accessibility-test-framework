@@ -17,12 +17,15 @@ package com.google.android.apps.common.testing.accessibility.framework.checks;
 import static com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils.isPotentiallyObscured;
 import static com.google.common.base.Preconditions.checkNotNull;
 
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResultWithImage;
 import com.google.android.apps.common.testing.accessibility.framework.HashMapResultMetadata;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.QuestionHandler;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
@@ -34,55 +37,68 @@ import com.google.android.apps.common.testing.accessibility.framework.uielement.
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.ContrastSwatch;
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.ContrastUtils;
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.Image;
-import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.util.Objects;
 
-/**
- * Check that ensures image foregrounds have sufficient contrast against their background
- */
+/** Check that ensures image foregrounds have sufficient contrast against their background */
 public class ImageContrastCheck extends AccessibilityHierarchyCheck {
 
   /** Result when the evaluated element was determined to be not visible to the user */
   public static final int RESULT_ID_NOT_VISIBLE = 1;
+
   /** Result when the evaluated element was determined to be a view type other than an ImageView */
   public static final int RESULT_ID_NOT_IMAGEVIEW = 2;
+
   /** Result when we did not receive screen capture information */
   public static final int RESULT_ID_NO_SCREENCAPTURE = 3;
+
   /** Result when the evaluated element was not within the bounds of the provided capture image */
   public static final int RESULT_ID_VIEW_NOT_WITHIN_SCREENCAPTURE = 4;
+
   /** Result when the evaluated element's contrast ratio falls below the suggested value */
   public static final int RESULT_ID_IMAGE_CONTRAST_NOT_SUFFICIENT = 5;
+
   /** Result when the evaluated element was determined to be not enabled */
   public static final int RESULT_ID_NOT_ENABLED = 6;
+
   /** Result when the evaluated element's screen capture data was determined to be hidden */
   public static final int RESULT_ID_SCREENCAPTURE_DATA_HIDDEN = 7;
+
   /**
    * Result when the evaluated element's contrast ratio falls below the user-defined contrast ratio
    */
   public static final int RESULT_ID_CUSTOMIZED_IMAGE_CONTRAST_NOT_SUFFICIENT = 8;
+
   /** Result when the evaluated element's screen capture has a uniform color */
   public static final int RESULT_ID_SCREENCAPTURE_UNIFORM_COLOR = 9;
 
+
   /** Result metadata key for the {@code int} background color of the view. */
   public static final String KEY_BACKGROUND_COLOR = "KEY_BACKGROUND_COLOR";
+
   /** Result metadata key for the {@code double} computed contrast ratio. */
   public static final String KEY_CONTRAST_RATIO = "KEY_CONTRAST_RATIO";
+
   /** Result metadata key for the {@code int} foreground color of the view. */
   public static final String KEY_FOREGROUND_COLOR = "KEY_FOREGROUND_COLOR";
+
   /** Result metadata key for the {@code String} bounds of the screenshot. */
   public static final String KEY_SCREENSHOT_BOUNDS_STRING = "KEY_SCREENSHOT_BOUNDS_STRING";
+
   /** Result metadata key for the {@code String} bounds of the view. */
   public static final String KEY_VIEW_BOUNDS_STRING = "KEY_VIEW_BOUNDS_STRING";
+
   /** Result metadata key for the {@code double} user-defined heuristic contrast ratio. */
   public static final String KEY_CUSTOMIZED_HEURISTIC_CONTRAST_RATIO =
       "KEY_CUSTOMIZED_HEURISTIC_CONTRAST_RATIO";
+
   /** Result metadata key for whether the view may be obscured by other on-screen content. */
   public static final String KEY_IS_POTENTIALLY_OBSCURED = "KEY_IS_POTENTIALLY_OBSCURED";
+
   /**
    * Result metadata key for a {@code boolean} which is {@code true} iff the view is determined to
    * be touching the scrollable edge of a scrollable container.
@@ -91,6 +107,7 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
 
   /** Result metadata key for the {@code ArrayList<String>} foreground colors of the view. */
   public static final String KEY_ADDITIONAL_FOREGROUND_COLORS = "KEY_ADDITIONAL_FOREGROUND_COLORS";
+
   /** Result metadata key for the {@code ArrayList<String>} computed contrast ratio. */
   public static final String KEY_ADDITIONAL_CONTRAST_RATIOS = "KEY_ADDITIONAL_CONTRAST_RATIOS";
 
@@ -115,39 +132,21 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement view : viewsToEval) {
-      if (!Boolean.TRUE.equals(view.isVisibleToUser())) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NOT_VISIBLE,
-                null));
+      if (!Objects.equals(view.isVisibleToUser(), true)) {
+        results.addNotRun(view, RESULT_ID_NOT_VISIBLE);
         continue;
       }
 
       if (!view.checkInstanceOf(ViewHierarchyElementUtils.IMAGE_VIEW_CLASS_NAME)) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NOT_IMAGEVIEW,
-                null));
+        results.addNotRun(view, RESULT_ID_NOT_IMAGEVIEW);
         continue;
       }
 
       if (!view.isEnabled()) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                CHECK_CLASS,
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NOT_ENABLED,
-                null));
+        results.addNotRun(view, RESULT_ID_NOT_ENABLED);
         continue;
       }
 
@@ -158,7 +157,7 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
       }
     }
 
-    return results;
+    return results.getResults();
   }
 
   /**
@@ -171,7 +170,8 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
    * @return an {@link AccessibilityHierarchyCheckResult} describing the results of the heavyweight
    *     evaluation, or {@code null} if there is no problem detected.
    */
-  private @Nullable AccessibilityHierarchyCheckResult attemptHeavyweightEval(
+  @Nullable
+  private AccessibilityHierarchyCheckResult attemptHeavyweightEval(
       ViewHierarchyElement view, @Nullable Parameters parameters) {
     Image screenCapture = (parameters == null) ? null : parameters.getScreenCapture();
     if (screenCapture == null) {
@@ -296,14 +296,14 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
 
     StringBuilder builder;
     checkNotNull(metadata);
-    switch (resultId) {
-      case RESULT_ID_VIEW_NOT_WITHIN_SCREENCAPTURE:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_view_not_within_screencapture"),
-            metadata.getString(KEY_VIEW_BOUNDS_STRING),
-            metadata.getString(KEY_SCREENSHOT_BOUNDS_STRING));
-      case RESULT_ID_IMAGE_CONTRAST_NOT_SUFFICIENT:
+    return switch (resultId) {
+      case RESULT_ID_VIEW_NOT_WITHIN_SCREENCAPTURE ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_view_not_within_screencapture"),
+              metadata.getString(KEY_VIEW_BOUNDS_STRING),
+              metadata.getString(KEY_SCREENSHOT_BOUNDS_STRING));
+      case RESULT_ID_IMAGE_CONTRAST_NOT_SUFFICIENT -> {
         builder =
             new StringBuilder(
                 String.format(
@@ -314,8 +314,9 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
                     ContrastUtils.colorToHexString(metadata.getInt(KEY_FOREGROUND_COLOR)),
                     ContrastUtils.colorToHexString(metadata.getInt(KEY_BACKGROUND_COLOR))));
         appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
-        return builder.toString();
-      case RESULT_ID_CUSTOMIZED_IMAGE_CONTRAST_NOT_SUFFICIENT:
+        yield builder.toString();
+      }
+      case RESULT_ID_CUSTOMIZED_IMAGE_CONTRAST_NOT_SUFFICIENT -> {
         builder =
             new StringBuilder(
                 String.format(
@@ -327,12 +328,13 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
                     ContrastUtils.colorToHexString(metadata.getInt(KEY_FOREGROUND_COLOR)),
                     ContrastUtils.colorToHexString(metadata.getInt(KEY_BACKGROUND_COLOR))));
         appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
-        return builder.toString();
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+        yield builder.toString();
+      }
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
+  @SuppressWarnings("TraditionalSwitchExpression")
   @Override
   public String getShortMessageForResultData(
       Locale locale, int resultId, @Nullable ResultMetadata metadata) {
@@ -341,16 +343,15 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
       return generated;
     }
 
-    switch (resultId) {
+    return switch (resultId) {
       case RESULT_ID_VIEW_NOT_WITHIN_SCREENCAPTURE:
-        return StringManager.getString(locale, "result_message_no_screencapture"); // Close enough
+        yield StringManager.getString(locale, "result_message_no_screencapture"); // Close enough
       case RESULT_ID_IMAGE_CONTRAST_NOT_SUFFICIENT:
       case RESULT_ID_CUSTOMIZED_IMAGE_CONTRAST_NOT_SUFFICIENT:
-        return StringManager.getString(
-            locale, "result_message_brief_image_contrast_not_sufficient");
+        yield StringManager.getString(locale, "result_message_brief_image_contrast_not_sufficient");
       default:
         throw new IllegalStateException("Unsupported result id");
-    }
+    };
   }
 
   /**
@@ -359,19 +360,21 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
    * <p>The result is the amount that the actual contrast ratio is below the required ratio. Thus,
    * for a given required contrast ratio, decreasing contrast gives a higher priority.
    */
+  @SuppressWarnings("TraditionalSwitchExpression")
   @Override
-  public @Nullable Double getSecondaryPriority(AccessibilityHierarchyCheckResult result) {
+  @Nullable
+  public Double getSecondaryPriority(AccessibilityHierarchyCheckResult result) {
     ResultMetadata metadata = result.getMetadata();
-    switch (result.getResultId()) {
+    return switch (result.getResultId()) {
       case RESULT_ID_IMAGE_CONTRAST_NOT_SUFFICIENT:
-        return ContrastUtils.CONTRAST_RATIO_WCAG_LARGE_TEXT
+        yield ContrastUtils.CONTRAST_RATIO_WCAG_LARGE_TEXT
             - checkNotNull(metadata).getDouble(KEY_CONTRAST_RATIO, 0.0);
       case RESULT_ID_CUSTOMIZED_IMAGE_CONTRAST_NOT_SUFFICIENT:
-        return checkNotNull(metadata).getDouble(KEY_CUSTOMIZED_HEURISTIC_CONTRAST_RATIO, 0)
+        yield checkNotNull(metadata).getDouble(KEY_CUSTOMIZED_HEURISTIC_CONTRAST_RATIO, 0)
             - checkNotNull(metadata).getDouble(KEY_CONTRAST_RATIO, 0.0);
       default:
-        return null;
-    }
+        yield null;
+    };
   }
 
   @Override
@@ -406,7 +409,7 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
       @Nullable Image viewImage) {
     if ((viewImage != null)
         && (parameters != null)
-        && Boolean.TRUE.equals(parameters.getSaveViewImages())) {
+        && Objects.equals(parameters.getSaveViewImages(), true)) {
       return new AccessibilityHierarchyCheckResultWithImage(
           CHECK_CLASS, type, view, resultId, metadata, viewImage);
     } else {
@@ -481,22 +484,20 @@ public class ImageContrastCheck extends AccessibilityHierarchyCheck {
     }
   }
 
-  private static @Nullable String generateMessageForResultId(Locale locale, int resultId) {
-    switch (resultId) {
-      case RESULT_ID_NOT_VISIBLE:
-        return StringManager.getString(locale, "result_message_not_visible");
-      case RESULT_ID_NOT_IMAGEVIEW:
-        return StringManager.getString(locale, "result_message_not_imageview");
-      case RESULT_ID_NOT_ENABLED:
-        return StringManager.getString(locale, "result_message_not_enabled");
-      case RESULT_ID_NO_SCREENCAPTURE:
-        return StringManager.getString(locale, "result_message_no_screencapture");
-      case RESULT_ID_SCREENCAPTURE_DATA_HIDDEN:
-        return StringManager.getString(locale, "result_message_screencapture_data_hidden");
-      case RESULT_ID_SCREENCAPTURE_UNIFORM_COLOR:
-        return StringManager.getString(locale, "result_message_screencapture_uniform_color");
-      default:
-        return null;
-    }
+  @Nullable
+  private static String generateMessageForResultId(Locale locale, int resultId) {
+    return switch (resultId) {
+      case RESULT_ID_NOT_VISIBLE -> StringManager.getString(locale, "result_message_not_visible");
+      case RESULT_ID_NOT_IMAGEVIEW ->
+          StringManager.getString(locale, "result_message_not_imageview");
+      case RESULT_ID_NOT_ENABLED -> StringManager.getString(locale, "result_message_not_enabled");
+      case RESULT_ID_NO_SCREENCAPTURE ->
+          StringManager.getString(locale, "result_message_no_screencapture");
+      case RESULT_ID_SCREENCAPTURE_DATA_HIDDEN ->
+          StringManager.getString(locale, "result_message_screencapture_data_hidden");
+      case RESULT_ID_SCREENCAPTURE_UNIFORM_COLOR ->
+          StringManager.getString(locale, "result_message_screencapture_uniform_color");
+      default -> null;
+    };
   }
 }

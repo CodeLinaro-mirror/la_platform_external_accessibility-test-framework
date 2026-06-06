@@ -681,8 +681,7 @@ public class AccessibilityHierarchyAndroid extends AccessibilityHierarchy {
      * a partial mapping from ANIs to their corresponding Views is constructed as an aid to
      * reporting the findings.
      */
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private AccessibilityHierarchyAndroid buildHierarchyFromViewAndItsNodeInfo(
         View fromRootView, AccessibilityNodeInfoExtraDataExtractor extraDataExtractor) {
       if (nodeInfoOriginMap == null) {

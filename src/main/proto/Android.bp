@@ -1,11 +1,12 @@
 java_library_static {
     name: "aatf-java-proto-lite",
-    visibility: ["//visibility:public"],
+    visibility: ["//external/accessibility-test-framework"],
     proto: {
         type: "lite",
         canonical_path_from_root: false,
     },
+    sdk_version: "current",
     srcs: [
-        "**/*.proto"
+        "**/*.proto",
     ],
 }

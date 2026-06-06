@@ -15,10 +15,11 @@
  */
 package com.google.android.apps.common.testing.accessibility.framework.checks;
 
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
-import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils;
@@ -30,10 +31,8 @@ import com.google.android.apps.common.testing.accessibility.framework.strings.St
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchy;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.DeviceState;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Check to ensure that {@code ClickableSpan} is not being used in a TextView on a device running
@@ -41,7 +40,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  *
  * <p>{@code ClickableSpan} was inaccessible because individual spans could not be selected
  * independently in a single TextView and because accessibility services were unable to call {@link
- * ClickableSpan#onClick}. This was remedied in Anroid O.
+ * ClickableSpan#onClick}. This was remedied in Android O.
  *
  * <p>The exception to this rule is that {@code URLSpan}s are accessible if they do not contain a
  * relative URI.
@@ -49,14 +48,19 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public class ClickableSpanCheck extends AccessibilityHierarchyCheck {
   /** Result when the view type could not be determined. */
   public static final int RESULT_ID_NO_DETERMINED_TYPE = 1;
+
   /** Result when the view is not a {@link TextView}. */
   public static final int RESULT_ID_NOT_TEXT_VIEW = 2;
+
   /** Result when the view contains a {@link URLSpan} with a {@code null} URL. */
   public static final int RESULT_ID_NULL_URL = 3;
+
   /** Result when the view contains a {@link URLSpan} with a relative URL. */
   public static final int RESULT_ID_RELATIVE_LINK = 4;
+
   /** Result when the view contains a {@link ClickableSpan} that is not a {@link URLSpan}. */
   public static final int RESULT_ID_CLICKABLE_SPAN = 5;
+
   /**
    * Result when the Android SDK version {@link DeviceState#sdkVersion} is greater than or equal to
    * Android version 8.0 (SDK 26).
@@ -81,59 +85,44 @@ public class ClickableSpanCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
     if (hierarchy.getDeviceState().getSdkVersion() >= APPLICABLE_UNTIL_ANDROID_SDK_VERSION) {
-      results.add(
-          new AccessibilityHierarchyCheckResult(
-              this.getClass(),
-              AccessibilityCheckResultType.NOT_RUN,
-              null,
-              RESULT_ID_VERSION_NOT_APPLICABLE,
-              null));
-      return results;
+      results.addNotRun(RESULT_ID_VERSION_NOT_APPLICABLE);
+      return results.getResults();
     }
 
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement element : viewsToEval) {
       if (!element.checkInstanceOf(ViewHierarchyElementUtils.TEXT_VIEW_CLASS_NAME)) {
-        results.add(new AccessibilityHierarchyCheckResult(this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN, element, RESULT_ID_NOT_TEXT_VIEW, null));
+        results.addNotRun(element, RESULT_ID_NOT_TEXT_VIEW);
         continue;
       } else { // Element is a TextView
         SpannableString text = element.getText();
         if (text != null) {
           for (Span span : text.getSpans()) {
-            if (span instanceof Spans.URLSpan) {
-              String url = ((Spans.URLSpan) span).getUrl();
+            if (span instanceof Spans.URLSpan urlSpan) {
+              String url = urlSpan.getUrl();
               if (url == null) {
-                results.add(new AccessibilityHierarchyCheckResult(this.getClass(),
-                    AccessibilityCheckResultType.ERROR, element, RESULT_ID_NULL_URL, null));
+                results.addError(element, RESULT_ID_NULL_URL);
               } else {
                 try {
                   Uri uri = new Uri(url);
                   if (uri.isRelative()) {
                     // Relative URIs cannot be resolved.
-                    results.add(
-                        new AccessibilityHierarchyCheckResult(
-                            this.getClass(),
-                            AccessibilityCheckResultType.ERROR,
-                            element,
-                            RESULT_ID_RELATIVE_LINK,
-                            null));
+                    results.addError(element, RESULT_ID_RELATIVE_LINK);
                   }
                 } catch (IllegalArgumentException e) {
                   // Ignore malformed URLs
                 }
               }
             } else if (span instanceof Spans.ClickableSpan) { // Non-URLSpan ClickableSpan
-              results.add(new AccessibilityHierarchyCheckResult(this.getClass(),
-                  AccessibilityCheckResultType.ERROR, element, RESULT_ID_CLICKABLE_SPAN, null));
+              results.addError(element, RESULT_ID_CLICKABLE_SPAN);
             }
           }
         }
       }
     }
-    return results;
+    return results.getResults();
   }
 
   @Override
@@ -154,28 +143,21 @@ public class ClickableSpanCheck extends AccessibilityHierarchyCheck {
   }
 
   private static String generateMessageForResult(Locale locale, int resultId) {
-    switch (resultId) {
-      case RESULT_ID_VERSION_NOT_APPLICABLE:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_sdk_version_not_applicable"),
-            "8.0");
-
-      case RESULT_ID_NO_DETERMINED_TYPE:
-        return StringManager.getString(locale, "result_message_clickablespan_no_determined_type");
-
-      case RESULT_ID_NOT_TEXT_VIEW:
-        return StringManager.getString(locale, "result_message_not_text_view");
-
-      case RESULT_ID_NULL_URL:
-      case RESULT_ID_RELATIVE_LINK:
-        return StringManager.getString(locale, "result_message_urlspan_invalid_url");
-
-      case RESULT_ID_CLICKABLE_SPAN:
-        return StringManager.getString(locale, "result_message_urlspan_not_clickablespan");
-
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_VERSION_NOT_APPLICABLE ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_sdk_version_not_applicable"),
+              "8.0");
+      case RESULT_ID_NO_DETERMINED_TYPE ->
+          StringManager.getString(locale, "result_message_clickablespan_no_determined_type");
+      case RESULT_ID_NOT_TEXT_VIEW ->
+          StringManager.getString(locale, "result_message_not_text_view");
+      case RESULT_ID_NULL_URL, RESULT_ID_RELATIVE_LINK ->
+          StringManager.getString(locale, "result_message_urlspan_invalid_url");
+      case RESULT_ID_CLICKABLE_SPAN ->
+          StringManager.getString(locale, "result_message_urlspan_not_clickablespan");
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 }

@@ -15,11 +15,12 @@
  */
 package com.google.android.apps.common.testing.accessibility.framework.uielement;
 
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.proto.AccessibilityHierarchyProtos.DeviceStateProto;
 import com.google.common.base.Splitter;
 import com.google.errorprone.annotations.Immutable;
 import java.util.Locale;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Representation of the state of a device at the time an {@link AccessibilityHierarchy} is
@@ -33,35 +34,42 @@ public class DeviceState {
 
   protected static final Splitter HYPHEN_SPLITTER = Splitter.on('-');
 
-  /** @see android.view.WindowManager#getDefaultDisplay() */
+  /**
+   * @see android.view.WindowManager#getDefaultDisplay()
+   */
   private final DisplayInfo defaultDisplayInfo;
 
-  /** @see Build.VERSION#SDK_INT */
+  /** See {@link Build.VERSION#SDK_INT}. */
   protected final int sdkVersion;
 
   protected final Locale locale;
 
-  protected final @Nullable Float fontScale;
+  @Nullable protected final Float fontScale;
   protected final boolean hasFeatureWatch;
 
   /** Creates a record of the device state at the time of construction. */
   DeviceState(DeviceStateProto fromProto) {
     sdkVersion = fromProto.getSdkVersion();
-    defaultDisplayInfo = new DisplayInfo(fromProto.getDefaultDisplayInfo());
     String languageTag = fromProto.getLocale();
     // Use English if no locale was recorded in the proto.
     locale = languageTag.isEmpty() ? Locale.ENGLISH : getLocaleFromLanguageTag(languageTag);
+    defaultDisplayInfo = new DisplayInfo(fromProto.getDefaultDisplayInfo());
     fontScale = fromProto.hasFontScale() ? fromProto.getFontScale() : null;
     hasFeatureWatch = fromProto.getFeatureWatch();
   }
 
-  protected DeviceState(
-      int sdkVersion, Locale locale, @Nullable Float fontScale, boolean hasFeatureWatch) {
+  @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+  public DeviceState(
+      int sdkVersion,
+      Locale locale,
+      DisplayInfo defaultDisplayInfo,
+      @Nullable Float fontScale,
+      boolean hasFeatureWatch) {
     this.sdkVersion = sdkVersion;
     this.locale = locale;
+    this.defaultDisplayInfo = defaultDisplayInfo;
     this.fontScale = fontScale;
     this.hasFeatureWatch = hasFeatureWatch;
-    defaultDisplayInfo = new DisplayInfo();
   }
 
   /** See {@link android.view.WindowManager#getDefaultDisplay() getDefaultDisplay}. */
@@ -69,7 +77,7 @@ public class DeviceState {
     return defaultDisplayInfo;
   }
 
-  /** @see Build.VERSION#SDK_INT */
+  /** See {@link Build.VERSION#SDK_INT}. */
   public int getSdkVersion() {
     return sdkVersion;
   }
@@ -87,7 +95,8 @@ public class DeviceState {
    *
    * @see android.content.res.Configuration#fontScale
    */
-  public @Nullable Float getFontScale() {
+  @Nullable
+  public Float getFontScale() {
     return fontScale;
   }
 
@@ -111,6 +120,11 @@ public class DeviceState {
       builder.setFeatureWatch(true);
     }
     return builder.build();
+  }
+
+  /** Indicates whether the locale recorded in the {@link DeviceState} is English. */
+  public boolean isEnglishLocale() {
+    return locale.getLanguage().equals(Locale.ENGLISH.getLanguage());
   }
 
   protected String getLanguageTag() {

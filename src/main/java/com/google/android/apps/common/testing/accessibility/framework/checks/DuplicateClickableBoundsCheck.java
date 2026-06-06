@@ -16,11 +16,12 @@ package com.google.android.apps.common.testing.accessibility.framework.checks;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
-import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
 import com.google.android.apps.common.testing.accessibility.framework.HashMapResultMetadata;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Rect;
@@ -34,7 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.util.Objects;
 
 /**
  * Developers sometimes have containers marked clickable when they don't process click events. This
@@ -44,34 +45,41 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
   /** Result when the view has the same bounds as another view. */
   public static final int RESULT_ID_SAME_BOUNDS = 1;
-  /** [Legacy] Result to inform the user of a view's bounds .*/
+
+  /** [Legacy] Result to inform the user of a view's bounds . */
   public static final int RESULT_ID_VIEW_BOUNDS = 2;
 
   /** Result metadata key for a {@code boolean} of whether both views were clickable. */
-  public static final String KEY_CONFLICTS_BECAUSE_CLICKABLE =
-      "KEY_CONFLICTS_BECAUSE_CLICKABLE";
+  public static final String KEY_CONFLICTS_BECAUSE_CLICKABLE = "KEY_CONFLICTS_BECAUSE_CLICKABLE";
+
   /** Result metadata key for a {@code boolean} of whether both views were long clickable. */
   public static final String KEY_CONFLICTS_BECAUSE_LONG_CLICKABLE =
       "KEY_CONFLICTS_BECAUSE_LONG_CLICKABLE";
+
   /** Result metadata key for the {@code int} number of other views with the same bounds. */
   public static final String KEY_CONFLICTING_VIEW_COUNT = "KEY_CONFLICTING_VIEW_COUNT";
+
   /** Result metadata for the list of conflicting resource ids with the same bounds. */
   public static final String KEY_CONFLICTING_VIEWS_LIST = "KEY_CONFLICTING_VIEWS_LIST";
+
   /**
    * Result metadata key for the {@code int} of the left coordinate of the location of views with
    * the same bounds.
    */
   public static final String KEY_CONFLICTING_LOCATION_LEFT = "KEY_CONFLICTING_LOCATION_LEFT";
+
   /**
-   * Result metadata key for the {@code int} of the top coordinate of the location of views with
-   * the same bounds.
+   * Result metadata key for the {@code int} of the top coordinate of the location of views with the
+   * same bounds.
    */
   public static final String KEY_CONFLICTING_LOCATION_TOP = "KEY_CONFLICTING_LOCATION_TOP";
+
   /**
    * Result metadata key for the {@code int} of the right coordinate of the location of views with
    * the same bounds.
    */
   public static final String KEY_CONFLICTING_LOCATION_RIGHT = "KEY_CONFLICTING_LOCATION_RIGHT";
+
   /**
    * Result metadata key for the {@code int} of the bottom coordinate of the location of views with
    * the same bounds.
@@ -80,6 +88,7 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
 
   /** A bitmask for a clickable view. */
   public static final byte ELEMENT_MASK_CLICKABLE = 0x1;
+
   /** A bitmask for a long-clickable view. */
   public static final byte ELEMENT_MASK_LONG_CLICKABLE = 0x2;
 
@@ -98,7 +107,7 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
 
     /* Find all bounds and the clickable views that have those bounds within the full hierarchy */
     Map<ViewLocationActionHolder, List<ViewHierarchyElement>> locationActionToViewMap =
@@ -116,24 +125,19 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
         if ((viewsToEval == null) || viewsToEval.contains(culprit)) {
           ResultMetadata resultMetadata = new HashMapResultMetadata();
           resultMetadata.putBoolean(KEY_CONFLICTS_BECAUSE_CLICKABLE, culprit.isClickable());
-          resultMetadata
-              .putBoolean(KEY_CONFLICTS_BECAUSE_LONG_CLICKABLE, culprit.isLongClickable());
+          resultMetadata.putBoolean(
+              KEY_CONFLICTS_BECAUSE_LONG_CLICKABLE, culprit.isLongClickable());
           resultMetadata.putInt(KEY_CONFLICTING_VIEW_COUNT, elements.size() - 1);
           resultMetadata.putString(
               KEY_CONFLICTING_VIEWS_LIST, getConflictingElements(elements, culprit));
           setBoundsInMetadata(culprit.getBoundsInScreen(), resultMetadata);
-          results.add(new AccessibilityHierarchyCheckResult(
-              this.getClass(),
-              AccessibilityCheckResultType.ERROR,
-              culprit,
-              RESULT_ID_SAME_BOUNDS,
-              resultMetadata));
+          results.addError(culprit, RESULT_ID_SAME_BOUNDS, resultMetadata);
           break;
         }
       }
     }
 
-    return results;
+    return results.getResults();
   }
 
   @Override
@@ -150,11 +154,7 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
         setBoundsInMetadata(culprit.getBoundsInScreen(), updatedMetadata);
         AccessibilityHierarchyCheckResult updatedResult =
             new AccessibilityHierarchyCheckResult(
-                this.getClass(),
-                result.getType(),
-                culprit,
-                resultId,
-                updatedMetadata);
+                this.getClass(), result.getType(), culprit, resultId, updatedMetadata);
         return super.getMessageForResult(locale, updatedResult);
       }
     }
@@ -169,33 +169,30 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
     // will contain bounds.
     checkNotNull(metadata);
     Rect bounds = checkNotNull(getBoundsFromMetadata(metadata));
-    String actionString = getActionString(
-        locale,
-        metadata.getBoolean(KEY_CONFLICTS_BECAUSE_CLICKABLE, false),
-        metadata.getBoolean(KEY_CONFLICTS_BECAUSE_LONG_CLICKABLE, false));
+    String actionString =
+        getActionString(
+            locale,
+            metadata.getBoolean(KEY_CONFLICTS_BECAUSE_CLICKABLE, false),
+            metadata.getBoolean(KEY_CONFLICTS_BECAUSE_LONG_CLICKABLE, false));
     StringBuilder builder = new StringBuilder();
-    switch(resultId) {
-      case RESULT_ID_SAME_BOUNDS:
-        builder.append(
-            String.format(
-                locale,
-                StringManager.getString(locale, "result_message_same_view_bounds"),
-                actionString,
-                bounds.toShortString(),
-                metadata.getInt(KEY_CONFLICTING_VIEW_COUNT)));
-        break;
-
+    switch (resultId) {
+      case RESULT_ID_SAME_BOUNDS ->
+          builder.append(
+              String.format(
+                  locale,
+                  StringManager.getString(locale, "result_message_same_view_bounds"),
+                  actionString,
+                  bounds.toShortString(),
+                  metadata.getInt(KEY_CONFLICTING_VIEW_COUNT)));
       // Legacy
-      case RESULT_ID_VIEW_BOUNDS:
-        builder.append(
-            String.format(
-                locale,
-                StringManager.getString(locale, "result_message_view_bounds"),
-                actionString,
-                bounds.toShortString()));
-        break;
-      default:
-        throw new IllegalStateException("Unsupported result id");
+      case RESULT_ID_VIEW_BOUNDS ->
+          builder.append(
+              String.format(
+                  locale,
+                  StringManager.getString(locale, "result_message_view_bounds"),
+                  actionString,
+                  bounds.toShortString()));
+      default -> throw new IllegalStateException("Unsupported result id");
     }
     appendMetadataStringsToMessageIfNeeded(locale, metadata, builder);
     return builder.toString();
@@ -245,20 +242,19 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
       Locale locale, int resultId, @Nullable ResultMetadata metadata) {
     // For each of the following result IDs, metadata will have been set on the result.
     checkNotNull(metadata);
-    String actionString = getShortActionString(
-        locale,
-        metadata.getBoolean(KEY_CONFLICTS_BECAUSE_CLICKABLE),
-        metadata.getBoolean(KEY_CONFLICTS_BECAUSE_LONG_CLICKABLE));
-    switch(resultId) {
-      case RESULT_ID_SAME_BOUNDS:
-      case RESULT_ID_VIEW_BOUNDS:
-        return String.format(
+    String actionString =
+        getShortActionString(
             locale,
-            StringManager.getString(locale, "result_message_brief_same_view_bounds"),
-            actionString);
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+            metadata.getBoolean(KEY_CONFLICTS_BECAUSE_CLICKABLE),
+            metadata.getBoolean(KEY_CONFLICTS_BECAUSE_LONG_CLICKABLE));
+    return switch (resultId) {
+      case RESULT_ID_SAME_BOUNDS, RESULT_ID_VIEW_BOUNDS ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_brief_same_view_bounds"),
+              actionString);
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   @Override
@@ -276,7 +272,7 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
         new HashMap<>();
 
     for (ViewHierarchyElement view : allViews) {
-      if (!Boolean.TRUE.equals(view.isVisibleToUser())) {
+      if (!Objects.equals(view.isVisibleToUser(), true)) {
         continue;
       }
 
@@ -287,8 +283,8 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
         ViewLocationActionHolder viewLocationActionHolder =
             new ViewLocationActionHolder(bounds, clickable, longClickable);
         if (!locationActionToViewMap.containsKey(viewLocationActionHolder)) {
-          locationActionToViewMap.put(viewLocationActionHolder,
-              new ArrayList<ViewHierarchyElement>());
+          locationActionToViewMap.put(
+              viewLocationActionHolder, new ArrayList<ViewHierarchyElement>());
         }
         locationActionToViewMap.get(viewLocationActionHolder).add(view);
       }
@@ -344,7 +340,7 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
     private final boolean clickable;
     private final boolean longClickable;
 
-    public ViewLocationActionHolder(Rect location, boolean clickable, boolean longClickable) {
+    private ViewLocationActionHolder(Rect location, boolean clickable, boolean longClickable) {
       this.location = location;
       this.clickable = clickable;
       this.longClickable = longClickable;
@@ -363,11 +359,10 @@ public class DuplicateClickableBoundsCheck extends AccessibilityHierarchyCheck {
         return true;
       }
 
-      if (!(obj instanceof ViewLocationActionHolder)) {
+      if (!(obj instanceof ViewLocationActionHolder other)) {
         return false;
       }
 
-      ViewLocationActionHolder other = (ViewLocationActionHolder) obj;
       if (!location.equals(other.location)) {
         return false;
       }

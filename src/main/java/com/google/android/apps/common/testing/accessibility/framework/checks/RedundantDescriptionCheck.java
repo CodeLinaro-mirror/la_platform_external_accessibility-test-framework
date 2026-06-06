@@ -16,11 +16,12 @@ package com.google.android.apps.common.testing.accessibility.framework.checks;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
-import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
 import com.google.android.apps.common.testing.accessibility.framework.HashMapResultMetadata;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.TextUtils;
@@ -29,11 +30,10 @@ import com.google.android.apps.common.testing.accessibility.framework.uielement.
 import com.google.android.apps.common.testing.accessibility.framework.uielement.DeviceState;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
 import com.google.common.collect.ImmutableList;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Checks for speakable text that may contain redundant or inappropriate information:
@@ -57,18 +57,25 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
 
   /** [Legacy] Result when the locale is not English. */
   public static final int RESULT_ID_ENGLISH_LOCALE_ONLY = 1;
+
   /** Result when the view is not {@code importantForAccessibility}. */
   public static final int RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY = 2;
+
   /** Result when the view does not have a {@code contentDescription} */
   public static final int RESULT_ID_NO_CONTENT_DESC = 3;
+
   /** [Legacy] Result when the view's {@code contentDescription} ends with the view's type. */
   public static final int RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE = 4;
+
   /** Result when the view's {@code contentDescription} contains the view's type. */
   public static final int RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE = 5;
+
   /** Result when thew view is not visible. */
   public static final int RESULT_ID_NOT_VISIBLE = 6;
+
   /** Result when the view's {@code contentDescription} contains a term indicating state. */
   public static final int RESULT_ID_CONTENT_DESC_CONTAINS_STATE = 7;
+
   /** Result when the view's {@code contentDescription} contains the name of an action. */
   public static final int RESULT_ID_CONTENT_DESC_CONTAINS_ACTION = 8;
 
@@ -117,41 +124,23 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
     Locale recordedLocale = getRecordedLocale(hierarchy);
 
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement view : viewsToEval) {
-      if (!Boolean.TRUE.equals(view.isVisibleToUser())) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                this.getClass(),
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NOT_VISIBLE,
-                null));
+      if (!Objects.equals(view.isVisibleToUser(), true)) {
+        results.addNotRun(view, RESULT_ID_NOT_VISIBLE);
         continue;
       }
       if (!view.isImportantForAccessibility()) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                this.getClass(),
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY,
-                null));
+        results.addNotRun(view, RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY);
         continue;
       }
 
       CharSequence contentDescription = view.getContentDescription();
       if (TextUtils.isEmpty(contentDescription)) {
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                this.getClass(),
-                AccessibilityCheckResultType.NOT_RUN,
-                view,
-                RESULT_ID_NO_CONTENT_DESC,
-                null));
+        results.addNotRun(view, RESULT_ID_NO_CONTENT_DESC);
         continue;
       }
       // This can potentially produce multiple results for one element.
@@ -166,7 +155,7 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
       checkForWords(
           RESULT_ID_CONTENT_DESC_CONTAINS_ACTION, ACTION_WORD_KEYS, recordedLocale, view, results);
     }
-    return results;
+    return results.getResults();
   }
 
   /**
@@ -179,7 +168,7 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
       ImmutableList<String> wordKeys,
       Locale locale,
       ViewHierarchyElement view,
-      List<AccessibilityHierarchyCheckResult> results) {
+      HierarchyCheckResultCollection results) {
     CharSequence contentDescription = checkNotNull(view.getContentDescription());
     for (String wordKey : wordKeys) {
       String word = StringManager.getString(locale, wordKey);
@@ -187,13 +176,7 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
         ResultMetadata resultMetadata = new HashMapResultMetadata();
         resultMetadata.putString(KEY_CONTENT_DESCRIPTION, contentDescription.toString());
         resultMetadata.putString(KEY_REDUNDANT_WORD, word);
-        results.add(
-            new AccessibilityHierarchyCheckResult(
-                this.getClass(),
-                AccessibilityCheckResultType.WARNING,
-                view,
-                resultId,
-                resultMetadata));
+        results.addWarning(view, resultId, resultMetadata);
       }
     }
   }
@@ -230,34 +213,33 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
 
     // Metadata will have been set for these result IDs.
     checkNotNull(metadata);
-    switch (resultId) {
-      case RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE:
-        return String.format(
-            locale,
-            StringManager.getString(
-                locale, "result_message_content_desc_contains_redundant_word_generic"),
-            metadata.getString(KEY_CONTENT_DESCRIPTION),
-            metadata.getString(KEY_REDUNDANT_WORD));
-      case RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_content_desc_ends_with_view_type"),
-            metadata.getString(KEY_CONTENT_DESCRIPTION));
-      case RESULT_ID_CONTENT_DESC_CONTAINS_STATE:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_content_desc_contains_state_generic"),
-            metadata.getString(KEY_CONTENT_DESCRIPTION),
-            metadata.getString(KEY_REDUNDANT_WORD));
-      case RESULT_ID_CONTENT_DESC_CONTAINS_ACTION:
-        return String.format(
-            locale,
-            StringManager.getString(locale, "result_message_content_desc_contains_action_generic"),
-            metadata.getString(KEY_CONTENT_DESCRIPTION),
-            metadata.getString(KEY_REDUNDANT_WORD));
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE ->
+          String.format(
+              locale,
+              StringManager.getString(
+                  locale, "result_message_content_desc_contains_redundant_word"),
+              metadata.getString(KEY_CONTENT_DESCRIPTION),
+              metadata.getString(KEY_REDUNDANT_WORD));
+      case RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_content_desc_ends_with_view_type"),
+              metadata.getString(KEY_CONTENT_DESCRIPTION));
+      case RESULT_ID_CONTENT_DESC_CONTAINS_STATE ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_content_desc_contains_state"),
+              metadata.getString(KEY_CONTENT_DESCRIPTION),
+              metadata.getString(KEY_REDUNDANT_WORD));
+      case RESULT_ID_CONTENT_DESC_CONTAINS_ACTION ->
+          String.format(
+              locale,
+              StringManager.getString(locale, "result_message_content_desc_contains_action"),
+              metadata.getString(KEY_CONTENT_DESCRIPTION),
+              metadata.getString(KEY_REDUNDANT_WORD));
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   @Override
@@ -268,16 +250,15 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
       return generated;
     }
 
-    switch (resultId) {
-      case RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE:
-      case RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE:
-      case RESULT_ID_CONTENT_DESC_CONTAINS_STATE:
-      case RESULT_ID_CONTENT_DESC_CONTAINS_ACTION:
-        return StringManager.getString(
-            locale, "result_message_brief_content_desc_contains_redundant_word_generic");
-      default:
-        throw new IllegalStateException("Unsupported result id");
-    }
+    return switch (resultId) {
+      case RESULT_ID_CONTENT_DESC_CONTAINS_ITEM_TYPE,
+          RESULT_ID_CONTENT_DESC_ENDS_WITH_VIEW_TYPE,
+          RESULT_ID_CONTENT_DESC_CONTAINS_STATE,
+          RESULT_ID_CONTENT_DESC_CONTAINS_ACTION ->
+          StringManager.getString(
+              locale, "result_message_brief_content_desc_contains_redundant_word");
+      default -> throw new IllegalStateException("Unsupported result id");
+    };
   }
 
   @Override
@@ -298,17 +279,15 @@ public class RedundantDescriptionCheck extends AccessibilityHierarchyCheck {
   }
 
   private static @Nullable String generateMessageForResultId(Locale locale, int resultId) {
-    switch (resultId) {
-      case RESULT_ID_NOT_VISIBLE:
-        return StringManager.getString(locale, "result_message_not_visible");
-      case RESULT_ID_ENGLISH_LOCALE_ONLY:
-        return StringManager.getString(locale, "result_message_english_locale_only");
-      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY:
-        return StringManager.getString(locale, "result_message_not_important_for_accessibility");
-      case RESULT_ID_NO_CONTENT_DESC:
-        return StringManager.getString(locale, "result_message_no_content_desc_generic");
-      default:
-        return null;
-    }
+    return switch (resultId) {
+      case RESULT_ID_NOT_VISIBLE -> StringManager.getString(locale, "result_message_not_visible");
+      case RESULT_ID_ENGLISH_LOCALE_ONLY ->
+          StringManager.getString(locale, "result_message_english_locale_only");
+      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY ->
+          StringManager.getString(locale, "result_message_not_important_for_accessibility");
+      case RESULT_ID_NO_CONTENT_DESC ->
+          StringManager.getString(locale, "result_message_no_content_desc");
+      default -> null;
+    };
   }
 }

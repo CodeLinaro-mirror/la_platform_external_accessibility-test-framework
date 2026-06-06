@@ -1,26 +1,62 @@
+package {
+    default_visibility: ["//visibility:private"],
+}
+
 android_library {
     name: "aatf",
     srcs: [
         "src/main/java/**/*.java",
+        "src/main/java/**/*.kt",
     ],
     exclude_srcs: ["src/main/java/com/google/android/apps/common/testing/accessibility/framework/integrations/espresso/*"],
-    resource_dirs: ["src/main/resources/*/"],
-    visibility: ["//visibility:public"],
+    // Use java resource because that's how StringManager finds the strings. It doesn't understand
+    // APK resources.arsc files.
+    java_resource_dirs: ["src/main/resources/"],
+    visibility: [
+        "//frameworks/base/services/accessibility/java/com/android/server/accessibility/a11ychecker",
+        "//frameworks/base/services/tests/servicestests",
+        "//platform_testing/libraries/uiautomator-accessibility",
+        "//prebuilts/misc/common/androidx-test",
+        "//vendor:__subpackages__",
+    ],
+    sdk_version: "current",
+    min_sdk_version: "23",
     static_libs: [
         "aatf-java-proto-lite",
-        "guava",
-    ],
-    libs: [
+        "androidx.test.rules",
+        "androidx.test.runner",
+        "androidx.test.uiautomator_uiautomator",
         "auto_value_annotations",
         "checker-qual",
         "com.google.android.material_material",
         "error_prone_annotations",
+        "guava",
         "guava-android-annotation-stubs",
-        "hamcrest",
         "hamcrest-library",
         "jsoup",
+        "junit",
         "libprotobuf-java-lite",
     ],
     plugins: ["auto_value_plugin"],
     manifest: "src/main/AndroidManifest.xml",
+}
+
+android_test {
+    name: "aatf-tests",
+    static_libs: [
+        "aatf",
+        "androidx.test.ext.junit",
+        "androidx.test.runner",
+        "junit",
+        "truth",
+    ],
+    certificate: "platform",
+    srcs: [
+        "tests/src/**/*.kt",
+    ],
+    manifest: "tests/AndroidManifest.xml",
+    auto_gen_config: true,
+    test_suites: [
+        "device-tests",
+    ],
 }

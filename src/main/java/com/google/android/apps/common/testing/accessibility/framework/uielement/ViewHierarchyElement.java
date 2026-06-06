@@ -15,8 +15,9 @@
 package com.google.android.apps.common.testing.accessibility.framework.uielement;
 
 import static com.google.common.base.Preconditions.checkNotNull;
-import static java.lang.Boolean.TRUE;
+import static com.google.common.collect.ImmutableList.toImmutableList;
 
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.LayoutParams;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Rect;
@@ -28,12 +29,12 @@ import com.google.android.apps.common.testing.accessibility.framework.uielement.
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
-import org.checkerframework.checker.nullness.qual.Nullable;
 import org.checkerframework.dataflow.qual.Pure;
 
 /**
@@ -52,7 +53,7 @@ public class ViewHierarchyElement {
       "androidx.compose.ui.viewinterop.ViewFactoryHolder";
 
   protected final int id;
-  protected final @Nullable Integer parentId;
+  @Nullable protected final Integer parentId;
 
   // Created lazily, because many views are leafs.
   protected @MonotonicNonNull List<Integer> childIds;
@@ -60,48 +61,58 @@ public class ViewHierarchyElement {
   // This field is set to a non-null value after construction.
   private @MonotonicNonNull WindowHierarchyElement windowElement;
 
-  protected final @Nullable CharSequence packageName;
-  protected final @Nullable CharSequence className;
-  protected final @Nullable CharSequence accessibilityClassName;
+  @Nullable protected final CharSequence packageName;
+  @Nullable protected final CharSequence className;
+  @Nullable protected final CharSequence accessibilityClassName;
   private ViewHierarchyElementOrigin origin;
-  protected final @Nullable String resourceName;
-  protected final @Nullable CharSequence testTag;
-  protected final @Nullable SpannableString contentDescription;
-  protected final @Nullable SpannableString text;
-  protected final @Nullable SpannableString stateDescription;
-  protected final boolean importantForAccessibility;
-  protected final @Nullable Boolean visibleToUser;
+  @Nullable protected final String resourceName;
+  @Nullable protected final CharSequence testTag;
+  @Nullable protected final SpannableString contentDescription;
+  @Nullable protected final SpannableString text;
+  @Nullable protected final SpannableString stateDescription;
+  protected final boolean isImportantForAccessibility;
+  @Nullable protected final Integer importantForAccessibility;
+  @Nullable protected final Boolean visibleToUser;
   protected final boolean clickable;
   protected final boolean longClickable;
+  protected final boolean contextClickable;
+  @Nullable protected final Boolean dismissable;
   protected final boolean focusable;
-  protected final @Nullable Boolean editable;
-  protected final @Nullable Boolean scrollable;
-  protected final @Nullable Boolean canScrollForward;
-  protected final @Nullable Boolean canScrollBackward;
-  protected final @Nullable Boolean checkable;
-  protected final @Nullable Boolean checked;
-  protected final @Nullable Boolean hasTouchDelegate;
+  @Nullable protected final Boolean editable;
+  @Nullable protected final Boolean scrollable;
+  @Nullable protected final Boolean canScrollForward;
+  @Nullable protected final Boolean canScrollBackward;
+  @Nullable protected final Boolean checkable;
+  @Nullable protected final Boolean checked;
+  @Nullable protected final Boolean hasTouchDelegate;
   protected final boolean isScreenReaderFocusable;
-  protected final @Nullable Rect boundsInScreen;
-  protected final @Nullable Integer nonclippedHeight;
-  protected final @Nullable Integer nonclippedWidth;
-  protected final @Nullable Float textSize;
-  protected final @Nullable Integer textSizeUnit;
-  protected final @Nullable Integer textColor;
-  protected final @Nullable Integer backgroundDrawableColor;
-  protected final @Nullable Integer typefaceStyle;
+  @Nullable protected final Rect boundsInScreen;
+  @Nullable protected final Integer nonclippedHeight;
+  @Nullable protected final Integer nonclippedWidth;
+  @Nullable protected final Float textSize;
+  @Nullable protected final Integer textSizeUnit;
+  @Nullable protected final Integer textColor;
+  @Nullable protected final Integer backgroundDrawableColor;
+  @Nullable protected final Integer typefaceStyle;
   protected final boolean enabled;
-  protected final @Nullable Integer drawingOrder;
+  @Nullable protected final Integer drawingOrder;
   protected final ImmutableList<ViewHierarchyAction> actionList;
-  protected final @Nullable LayoutParams layoutParams;
-  protected final @Nullable SpannableString hintText; // only for TextView
-  protected final @Nullable Integer hintTextColor; // only for TextView
+  @Nullable protected final ViewHierarchyCollectionInfo collectionInfo;
+  @Nullable protected final ViewHierarchyRangeInfo rangeInfo;
+  @Nullable protected final LayoutParams layoutParams;
+  @Nullable protected final Boolean isShowingHintText;
+  @Nullable protected final SpannableString hintText; // only for TextView
+  @Nullable protected final Integer hintTextColor; // only for TextView
+  @Nullable protected final Integer linkTextColor; // only for TextView
+  @Nullable protected final Float alpha;
   protected final ImmutableList<Rect> textCharacterLocations;
+  protected final ImmutableList<Integer> visibleCharacterLocationIndices;
+  @Nullable protected final Boolean isHeading; // Whether the view is a heading.
 
   // Populated only after a hierarchy is constructed
-  protected @Nullable Long labeledById;
-  protected @Nullable Long accessibilityTraversalBeforeId;
-  protected @Nullable Long accessibilityTraversalAfterId;
+  @Nullable protected Long labeledById;
+  @Nullable protected Long accessibilityTraversalBeforeId;
+  @Nullable protected Long accessibilityTraversalAfterId;
   protected List<Rect> touchDelegateBounds;
 
   // A list of identifiers that represents all the superclasses of the corresponding view element.
@@ -120,10 +131,13 @@ public class ViewHierarchyElement {
       @Nullable SpannableString contentDescription,
       @Nullable SpannableString text,
       @Nullable SpannableString stateDescription,
-      boolean importantForAccessibility,
+      boolean isImportantForAccessibility,
+      @Nullable Integer importantForAccessibility,
       @Nullable Boolean visibleToUser,
       boolean clickable,
       boolean longClickable,
+      boolean contextClickable,
+      @Nullable Boolean dismissable,
       boolean focusable,
       @Nullable Boolean editable,
       @Nullable Boolean scrollable,
@@ -149,10 +163,17 @@ public class ViewHierarchyElement {
       @Nullable Integer drawingOrder,
       List<Integer> superclassViews,
       List<? extends ViewHierarchyAction> actionList,
+      @Nullable ViewHierarchyCollectionInfo collectionInfo,
+      @Nullable ViewHierarchyRangeInfo rangeInfo,
       @Nullable LayoutParams layoutParams,
+      @Nullable Boolean isShowingHintText,
       @Nullable SpannableString hintText,
       @Nullable Integer hintTextColor,
-      List<Rect> textCharacterLocations) {
+      @Nullable Integer linkTextColor,
+      @Nullable Float alpha,
+      List<Rect> textCharacterLocations,
+      List<Integer> visibleCharacterLocationIndices,
+      @Nullable Boolean isHeading) {
     this.id = id;
     this.parentId = parentId;
     if (!childIds.isEmpty()) {
@@ -168,10 +189,13 @@ public class ViewHierarchyElement {
     this.contentDescription = contentDescription;
     this.text = text;
     this.stateDescription = stateDescription;
+    this.isImportantForAccessibility = isImportantForAccessibility;
     this.importantForAccessibility = importantForAccessibility;
     this.visibleToUser = visibleToUser;
     this.clickable = clickable;
     this.longClickable = longClickable;
+    this.contextClickable = contextClickable;
+    this.dismissable = dismissable;
     this.focusable = focusable;
     this.editable = editable;
     this.scrollable = scrollable;
@@ -201,10 +225,17 @@ public class ViewHierarchyElement {
     } else {
       this.actionList = ImmutableList.of();
     }
+    this.collectionInfo = collectionInfo;
+    this.rangeInfo = rangeInfo;
     this.layoutParams = layoutParams;
+    this.isShowingHintText = isShowingHintText;
     this.hintText = hintText;
     this.hintTextColor = hintTextColor;
+    this.linkTextColor = linkTextColor;
+    this.alpha = alpha;
     this.textCharacterLocations = ImmutableList.copyOf(textCharacterLocations);
+    this.visibleCharacterLocationIndices = ImmutableList.copyOf(visibleCharacterLocationIndices);
+    this.isHeading = isHeading;
   }
 
   ViewHierarchyElement(ViewHierarchyElementProto proto) {
@@ -229,10 +260,14 @@ public class ViewHierarchyElement {
     text = proto.hasText() ? new SpannableString(proto.getText()) : null;
     stateDescription =
         proto.hasStateDescription() ? new SpannableString(proto.getStateDescription()) : null;
-    importantForAccessibility = proto.getImportantForAccessibility();
+    isImportantForAccessibility = proto.getImportantForAccessibility();
+    importantForAccessibility =
+        proto.hasImportantForAccessibilityMode() ? proto.getImportantForAccessibilityMode() : null;
     visibleToUser = proto.hasVisibleToUser() ? proto.getVisibleToUser() : null;
     clickable = proto.getClickable();
     longClickable = proto.getLongClickable();
+    contextClickable = proto.getContextClickable();
+    dismissable = proto.getDismissable();
     focusable = proto.getFocusable();
     editable = proto.hasEditable() ? proto.getEditable() : null;
     scrollable = proto.hasScrollable() ? proto.getScrollable() : null;
@@ -275,14 +310,28 @@ public class ViewHierarchyElement {
       actionBuilder.add(new ViewHierarchyAction(actionProto));
     }
     actionList = actionBuilder.build();
+    collectionInfo =
+        proto.hasCollectionInfo()
+            ? new ViewHierarchyCollectionInfo(proto.getCollectionInfo())
+            : null;
+    rangeInfo = proto.hasRangeInfo() ? new ViewHierarchyRangeInfo(proto.getRangeInfo()) : null;
     layoutParams = proto.hasLayoutParams() ? new LayoutParams(proto.getLayoutParams()) : null;
+    isShowingHintText = proto.hasIsShowingHintText() ? proto.getIsShowingHintText() : null;
     hintText = proto.hasHintText() ? new SpannableString(proto.getHintText()) : null;
     hintTextColor = proto.hasHintTextColor() ? proto.getHintTextColor() : null;
+    linkTextColor = proto.hasLinkTextColor() ? proto.getLinkTextColor() : null;
+    alpha = proto.hasAlpha() ? proto.getAlpha() : null;
     ImmutableList.Builder<Rect> characterLocations = ImmutableList.<Rect>builder();
     for (RectProto rectProto : proto.getTextCharacterLocationsList()) {
       characterLocations.add(new Rect(rectProto));
     }
     textCharacterLocations = characterLocations.build();
+    ImmutableList.Builder<Integer> characterLocationIndices = ImmutableList.<Integer>builder();
+    for (int i = 0; i < proto.getVisibleCharacterLocationIndicesCount(); ++i) {
+      characterLocationIndices.add(proto.getVisibleCharacterLocationIndices(i));
+    }
+    visibleCharacterLocationIndices = characterLocationIndices.build();
+    isHeading = proto.hasIsHeading() ? proto.getIsHeading() : null;
 
     // The origin cannot be determined without the element's parents, so it will be set later.
     origin = ViewHierarchyElementOrigin.UNKNOWN;
@@ -313,7 +362,8 @@ public class ViewHierarchyElement {
    * @see android.view.View#getParent()
    */
   @Pure
-  public @Nullable ViewHierarchyElement getParentView() {
+  @Nullable
+  public ViewHierarchyElement getParentView() {
     Integer parentIdtmp = parentId;
     return (parentIdtmp != null) ? getWindow().getViewById(parentIdtmp) : null;
   }
@@ -362,7 +412,9 @@ public class ViewHierarchyElement {
   public WindowHierarchyElement getWindow() {
 
     // The type is explicit because the @MonotonicNonNull field is not read as @Nullable.
-    return Preconditions.<@Nullable WindowHierarchyElement>checkNotNull(windowElement);
+    return Preconditions
+        .<@org.checkerframework.checker.nullness.qual.Nullable WindowHierarchyElement>checkNotNull(
+            windowElement);
   }
 
   /**
@@ -371,7 +423,9 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getPackageName()
    * @see android.content.Context#getPackageName()
    */
-  public @Nullable CharSequence getPackageName() {
+  @Pure
+  @Nullable
+  public CharSequence getPackageName() {
     return packageName;
   }
 
@@ -380,7 +434,9 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getPackageName()
    * @see android.view.View#getClass()
    */
-  public @Nullable CharSequence getClassName() {
+  @Pure
+  @Nullable
+  public CharSequence getClassName() {
     return className;
   }
 
@@ -392,7 +448,8 @@ public class ViewHierarchyElement {
    * @see android.content.res.Resources#getResourceName(int)
    */
   @Pure
-  public @Nullable String getResourceName() {
+  @Nullable
+  public String getResourceName() {
     return resourceName;
   }
 
@@ -402,7 +459,8 @@ public class ViewHierarchyElement {
    * @see androidx.compose.ui.Modifier#testTag(String)
    */
   @Pure
-  public @Nullable CharSequence getTestTag() {
+  @Nullable
+  public CharSequence getTestTag() {
     return testTag;
   }
 
@@ -445,7 +503,9 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getContentDescription()
    * @see android.view.View#getContentDescription()
    */
-  public @Nullable SpannableString getContentDescription() {
+  @Pure
+  @Nullable
+  public SpannableString getContentDescription() {
     return contentDescription;
   }
 
@@ -453,10 +513,34 @@ public class ViewHierarchyElement {
    * Indicates whether the element is important for accessibility and would be reported to
    * accessibility services.
    *
+   * <p>For an {@link android.view.View}, this importance is derived from the view's mode ({@link
+   * #getImportantForAccessibility()}) and those of its ancestors. The way in which it is computed
+   * is described in {@link android.view.View#isImportantForAccessibility()}.
+   *
    * @see android.view.View#isImportantForAccessibility()
    */
   @Pure
   public boolean isImportantForAccessibility() {
+    return isImportantForAccessibility;
+  }
+
+  /**
+   * Indicates the mode for determining whether the element is important for accessibility.
+   *
+   * <p>The method {@link #isImportantForAccessibility()} returns the importance of the element that
+   * was derived from the mode on this element and its ancestors.
+   *
+   * @return The mode for determining whether a view is important for accessibility, one of {@link
+   *     android.view.View#IMPORTANT_FOR_ACCESSIBILITY_AUTO}, {@link
+   *     android.view.View#IMPORTANT_FOR_ACCESSIBILITY_YES}, {@link
+   *     android.view.View#IMPORTANT_FOR_ACCESSIBILITY_NO}, {@link
+   *     android.view.View#IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS}, or {@code null} if the
+   *     mode is not known.
+   * @see android.view.View#getImportantForAccessibility()
+   */
+  @Pure
+  @Nullable
+  public Integer getImportantForAccessibility() {
     return importantForAccessibility;
   }
 
@@ -466,7 +550,9 @@ public class ViewHierarchyElement {
    * @see android.widget.TextView#getText()
    * @see android.widget.TextView#getHint()
    */
-  public @Nullable SpannableString getText() {
+  @Pure
+  @Nullable
+  public SpannableString getText() {
     return text;
   }
 
@@ -477,7 +563,8 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getStateDescription()
    */
   @Pure
-  public @Nullable SpannableString getStateDescription() {
+  @Nullable
+  public SpannableString getStateDescription() {
     return stateDescription;
   }
 
@@ -487,7 +574,8 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#isVisibleToUser()
    */
   @Pure
-  public @Nullable Boolean isVisibleToUser() {
+  @Nullable
+  public Boolean isVisibleToUser() {
     return visibleToUser;
   }
 
@@ -514,6 +602,28 @@ public class ViewHierarchyElement {
   }
 
   /**
+   * Indicates whether this view reports that it reacts to context click events or not.
+   *
+   * @see android.view.accessibility.AccessibilityNodeInfo#isContextClickable()
+   * @see android.view.View#isContextClickable()
+   */
+  @Pure
+  public boolean isContextClickable() {
+    return contextClickable;
+  }
+
+  /**
+   * Indicates whether this view reports that it is dismissable or not.
+   *
+   * @see android.view.accessibility.AccessibilityNodeInfo#isDismissable()
+   */
+  @Pure
+  @Nullable
+  public Boolean isDismissable() {
+    return dismissable;
+  }
+
+  /**
    * Indicates whether this view reports that it is currently able to take focus.
    *
    * @see android.view.accessibility.AccessibilityNodeInfo#isFocusable()
@@ -529,7 +639,8 @@ public class ViewHierarchyElement {
    *     {@code null} if this cannot be determined.
    */
   @Pure
-  public @Nullable Boolean isEditable() {
+  @Nullable
+  public Boolean isEditable() {
     return editable;
   }
 
@@ -542,7 +653,8 @@ public class ViewHierarchyElement {
    *     #canScrollForward} or {@link #canScrollBackward}.
    */
   @Pure
-  public @Nullable Boolean isScrollable() {
+  @Nullable
+  public Boolean isScrollable() {
     return scrollable;
   }
 
@@ -552,7 +664,8 @@ public class ViewHierarchyElement {
    *     {@link Boolean#FALSE} if not, or {@code null} if this cannot be determined.
    */
   @Pure
-  public @Nullable Boolean canScrollForward() {
+  @Nullable
+  public Boolean canScrollForward() {
     return canScrollForward;
   }
 
@@ -562,7 +675,8 @@ public class ViewHierarchyElement {
    *     locales), {@link Boolean#FALSE} if not, or {@code null} if this cannot be determined.
    */
   @Pure
-  public @Nullable Boolean canScrollBackward() {
+  @Nullable
+  public Boolean canScrollBackward() {
     return canScrollBackward;
   }
 
@@ -571,7 +685,8 @@ public class ViewHierarchyElement {
    *     {@code null} if this cannot be determined.
    */
   @Pure
-  public @Nullable Boolean isCheckable() {
+  @Nullable
+  public Boolean isCheckable() {
     return checkable;
   }
 
@@ -580,7 +695,8 @@ public class ViewHierarchyElement {
    *     null} if this cannot be determined.
    */
   @Pure
-  public @Nullable Boolean isChecked() {
+  @Nullable
+  public Boolean isChecked() {
     return checked;
   }
 
@@ -590,7 +706,8 @@ public class ViewHierarchyElement {
    * this element may be responsible for delegating its touches to another element.
    */
   @Pure
-  public @Nullable Boolean hasTouchDelegate() {
+  @Nullable
+  public Boolean hasTouchDelegate() {
     return hasTouchDelegate;
   }
 
@@ -617,10 +734,44 @@ public class ViewHierarchyElement {
     return touchDelegateBounds;
   }
 
-  /** Returns a list of character locations in screen coordinates. */
+  /**
+   * Returns a list of screen-coordinates for each visible character in the text obtained from
+   * {@code getText()}.
+   *
+   * <p>This list contains {@link Rect} objects representing the bounding boxes of only the
+   * characters that are currently visible on the screen. As such, the size of this list may be
+   * smaller than the total number of characters in the text.
+   *
+   * <p>To map each {@link Rect} to its corresponding character, this method should be used in
+   * conjunction with {@link #getVisibleCharacterLocationIndices()}. The {@link Rect} at a specific
+   * index in this list corresponds to the character whose index in the full text is at the same
+   * index in the list from {@link #getVisibleCharacterLocationIndices()}.
+   *
+   * @see #getVisibleCharacterLocationIndices()
+   * @see #getText()
+   */
   @Pure
   public List<Rect> getTextCharacterLocations() {
     return textCharacterLocations;
+  }
+
+  /**
+   * Returns a list of indices of the visible characters within the text from {@code getText()}.
+   *
+   * <p>Each integer in this list is an index that points to a character in the full text string
+   * obtained from {@code getText()}. This list serves as a map to correlate the visible characters'
+   * locations with the characters themselves.
+   *
+   * <p>For example, to find the location of the character at index `i` in the list returned by this
+   * method, you would retrieve the {@link Rect} at the same index `i` from the list returned by
+   * {@link #getTextCharacterLocations()}.
+   *
+   * @see #getTextCharacterLocations()
+   * @see #getText()
+   */
+  @Pure
+  public List<Integer> getVisibleCharacterLocationIndices() {
+    return visibleCharacterLocationIndices;
   }
 
   /**
@@ -646,7 +797,8 @@ public class ViewHierarchyElement {
    * @see android.view.View#getHeight()
    */
   @Pure
-  public @Nullable Integer getNonclippedHeight() {
+  @Nullable
+  public Integer getNonclippedHeight() {
     return nonclippedHeight;
   }
 
@@ -656,7 +808,8 @@ public class ViewHierarchyElement {
    * @see android.view.View#getWidth()
    */
   @Pure
-  public @Nullable Integer getNonclippedWidth() {
+  @Nullable
+  public Integer getNonclippedWidth() {
     return nonclippedWidth;
   }
 
@@ -666,16 +819,18 @@ public class ViewHierarchyElement {
    * @see android.widget.TextView#getTextSize()
    */
   @Pure
-  public @Nullable Float getTextSize() {
+  @Nullable
+  public Float getTextSize() {
     return textSize;
   }
 
-  /*
+  /**
    * @return the dimension type of the text size unit originally defined.
    * @see android.util.TypedValue#TYPE_DIMENSION
    */
   @Pure
-  public @Nullable Integer getTextSizeUnit() {
+  @Nullable
+  public Integer getTextSizeUnit() {
     return textSizeUnit;
   }
 
@@ -685,7 +840,8 @@ public class ViewHierarchyElement {
    * @see android.widget.TextView#getCurrentTextColor()
    */
   @Pure
-  public @Nullable Integer getTextColor() {
+  @Nullable
+  public Integer getTextColor() {
     return textColor;
   }
 
@@ -696,7 +852,8 @@ public class ViewHierarchyElement {
    * @see android.graphics.drawable.ColorDrawable#getColor()
    */
   @Pure
-  public @Nullable Integer getBackgroundDrawableColor() {
+  @Nullable
+  public Integer getBackgroundDrawableColor() {
     return backgroundDrawableColor;
   }
 
@@ -712,7 +869,8 @@ public class ViewHierarchyElement {
    * @see android.graphics.Typeface#BOLD_ITALIC
    */
   @Pure
-  public @Nullable Integer getTypefaceStyle() {
+  @Nullable
+  public Integer getTypefaceStyle() {
     return typefaceStyle;
   }
 
@@ -735,7 +893,8 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getClassName()
    */
   @Pure
-  public @Nullable CharSequence getAccessibilityClassName() {
+  @Nullable
+  public CharSequence getAccessibilityClassName() {
     return accessibilityClassName;
   }
 
@@ -760,7 +919,8 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getLabelFor()
    * @see android.view.View#getLabelFor()
    */
-  public @Nullable ViewHierarchyElement getLabeledBy() {
+  @Nullable
+  public ViewHierarchyElement getLabeledBy() {
     return getViewHierarchyElementById(labeledById);
   }
 
@@ -769,7 +929,8 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getTraversalBefore()
    * @see android.view.View#getAccessibilityTraversalBefore()
    */
-  public @Nullable ViewHierarchyElement getAccessibilityTraversalBefore() {
+  @Nullable
+  public ViewHierarchyElement getAccessibilityTraversalBefore() {
     return getViewHierarchyElementById(accessibilityTraversalBeforeId);
   }
 
@@ -778,7 +939,8 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getTraversalAfter()
    * @see android.view.View#getAccessibilityTraversalAfter()
    */
-  public @Nullable ViewHierarchyElement getAccessibilityTraversalAfter() {
+  @Nullable
+  public ViewHierarchyElement getAccessibilityTraversalAfter() {
     return getViewHierarchyElementById(accessibilityTraversalAfterId);
   }
 
@@ -789,7 +951,8 @@ public class ViewHierarchyElement {
    * @see android.view.accessibility.AccessibilityNodeInfo#getDrawingOrder()
    */
   @Pure
-  public @Nullable Integer getDrawingOrder() {
+  @Nullable
+  public Integer getDrawingOrder() {
     return drawingOrder;
   }
 
@@ -800,8 +963,21 @@ public class ViewHierarchyElement {
    * @see android.view.ViewGroup.LayoutParams
    */
   @Pure
-  public @Nullable LayoutParams getLayoutParams() {
+  @Nullable
+  public LayoutParams getLayoutParams() {
     return layoutParams;
+  }
+
+  /**
+   * Returns {@code true} if this element is showing hint text, or {@code null} if the info is not
+   * available.
+   *
+   * @see android.view.accessibility.AccessibilityNodeInfo#isShowingHintText()
+   */
+  @Pure
+  @Nullable
+  public Boolean isShowingHintText() {
+    return isShowingHintText;
   }
 
   /**
@@ -811,7 +987,8 @@ public class ViewHierarchyElement {
    * @see android.widget.TextView#getHint()
    */
   @Pure
-  public @Nullable SpannableString getHintText() {
+  @Nullable
+  public SpannableString getHintText() {
     return hintText;
   }
 
@@ -822,8 +999,44 @@ public class ViewHierarchyElement {
    * @see android.widget.TextView#getCurrentHintTextColor()
    */
   @Pure
-  public @Nullable Integer getHintTextColor() {
+  @Nullable
+  public Integer getHintTextColor() {
     return hintTextColor;
+  }
+
+  /**
+   * Returns the current color for link text in this view, or {@code null} if this cannot be
+   * determined.
+   *
+   * @see android.widget.TextView#getLinkTextColors()
+   */
+  @Pure
+  @Nullable
+  public Integer getLinkTextColor() {
+    return linkTextColor;
+  }
+
+  /**
+   * Returns the opacity of the view, or {@code null} if this cannot be determined.
+   *
+   * @see android.view.View#getAlpha()
+   */
+  @Pure
+  @Nullable
+  public Float getAlpha() {
+    return alpha;
+  }
+
+  /**
+   * Returns whether the element is a heading.
+   *
+   * @see android.view.accessibility.AccessibilityNodeInfo#isHeading()
+   * @see android.view.View#isAccessibilityHeading()
+   */
+  @Pure
+  @Nullable
+  public Boolean isHeading() {
+    return isHeading;
   }
 
   /**
@@ -832,8 +1045,22 @@ public class ViewHierarchyElement {
    * may be partially obscured by the container.
    */
   public boolean isAgainstScrollableEdge() {
-    return TRUE.equals(isVisibleToUser()) && isAgaistScrollableEdgeOfAncestor(this);
+    return Objects.equals(isVisibleToUser(), true) && isAgaistScrollableEdgeOfAncestor(this);
   }
+
+  /**
+   * See if this element is:
+   *
+   * <ol>
+   *   <li>At the top edge of a scrollable container that can scroll upward
+   *   <li>At the bottom edge of a scrollable container that can scroll downward
+   *   <li>At the left edge of a scrollable container that can scroll left, or
+   *   <li>At the right edge of a scrollable container that can be scroll right.
+   * </ol>
+   *
+   * <p>For elements constructed from Views, the specific scrollable actions are not known so the
+   * result my be true even if the element is not at a scrollable edge.
+   */
 
   private boolean isAgaistScrollableEdgeOfAncestor(ViewHierarchyElement view) {
     ViewHierarchyElement ancestor = view.getParentView();
@@ -841,26 +1068,30 @@ public class ViewHierarchyElement {
       return false;
     }
 
-    // See if this element is at the top or left edge of a scrollable container that can be scrolled
-    // backward.
-    if (TRUE.equals(ancestor.canScrollBackward())) {
-      Rect scrollableBounds = ancestor.getBoundsInScreen();
-      Rect descendantBounds = this.getBoundsInScreen();
-
-      if ((descendantBounds.getTop() <= scrollableBounds.getTop())
-          || (descendantBounds.getLeft() <= scrollableBounds.getLeft())) {
+    Rect scrollableBounds = ancestor.getBoundsInScreen();
+    Rect descendantBounds = this.getBoundsInScreen();
+    if (ancestor.getActionList().isEmpty()) {
+      if ((Objects.equals(ancestor.canScrollBackward(), true)
+              && ((descendantBounds.getTop() <= scrollableBounds.getTop())
+                  || (descendantBounds.getLeft() <= scrollableBounds.getLeft())))
+          || (Objects.equals(ancestor.canScrollForward(), true)
+              && ((descendantBounds.getBottom() >= scrollableBounds.getBottom())
+                  || (descendantBounds.getRight() >= scrollableBounds.getRight())))) {
         return true;
       }
-    }
-
-    // See if this element is at the bottom or right edge of a scrollable container that can be
-    // scrolled forward.
-    if (TRUE.equals(ancestor.canScrollForward())) {
-      Rect scrollableBounds = ancestor.getBoundsInScreen();
-      Rect descendantBounds = this.getBoundsInScreen();
-
-      if ((descendantBounds.getBottom() >= scrollableBounds.getBottom())
-          || (descendantBounds.getRight() >= scrollableBounds.getRight())) {
+    } else {
+      ImmutableList<Integer> ancestorActionIds =
+          ancestor.getActionList().stream()
+              .map(ViewHierarchyAction::getActionId)
+              .collect(toImmutableList());
+      if ((ancestorActionIds.contains(ViewHierarchyAction.ACTION_SCROLL_UP_ID)
+              && (descendantBounds.getTop() <= scrollableBounds.getTop()))
+          || (ancestorActionIds.contains(ViewHierarchyAction.ACTION_SCROLL_DOWN_ID)
+              && (descendantBounds.getBottom() >= scrollableBounds.getBottom()))
+          || (ancestorActionIds.contains(ViewHierarchyAction.ACTION_SCROLL_LEFT_ID)
+              && (descendantBounds.getLeft() <= scrollableBounds.getLeft()))
+          || (ancestorActionIds.contains(ViewHierarchyAction.ACTION_SCROLL_RIGHT_ID)
+              && (descendantBounds.getRight() >= scrollableBounds.getRight()))) {
         return true;
       }
     }
@@ -932,8 +1163,32 @@ public class ViewHierarchyElement {
 
   /** Returns a list of actions exposed by this view element. */
   @Pure
-  ImmutableList<ViewHierarchyAction> getActionList() {
+  public ImmutableList<ViewHierarchyAction> getActionList() {
     return actionList;
+  }
+
+  public boolean hasAnyAction(Integer... actionIds) {
+    List<Integer> ids = Arrays.asList(actionIds);
+    for (ViewHierarchyAction action : getActionList()) {
+      if (ids.contains(action.getActionId())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Returns collection information associated with this element, if available */
+  @Pure
+  @Nullable
+  public ViewHierarchyCollectionInfo getCollectionInfo() {
+    return collectionInfo;
+  }
+
+  /** Returns range information associated with this element, if available */
+  @Pure
+  @Nullable
+  public ViewHierarchyRangeInfo getRangeInfo() {
+    return rangeInfo;
   }
 
   ViewHierarchyElementProto toProto() {
@@ -969,11 +1224,19 @@ public class ViewHierarchyElement {
     if (!TextUtils.isEmpty(stateDescription)) {
       builder.setStateDescription(stateDescription.toProto());
     }
-    builder.setImportantForAccessibility(importantForAccessibility);
+    builder.setImportantForAccessibility(isImportantForAccessibility);
+    if (importantForAccessibility != null) {
+      builder.setImportantForAccessibilityMode(importantForAccessibility);
+    }
     if (visibleToUser != null) {
       builder.setVisibleToUser(visibleToUser);
     }
-    builder.setClickable(clickable).setLongClickable(longClickable).setFocusable(focusable);
+    builder
+        .setClickable(clickable)
+        .setLongClickable(longClickable)
+        .setContextClickable(contextClickable)
+        .setFocusable(focusable)
+        .setDismissable(Objects.equals(dismissable, true));
     if (editable != null) {
       builder.setEditable(editable);
     }
@@ -1042,19 +1305,40 @@ public class ViewHierarchyElement {
     if (layoutParams != null) {
       builder.setLayoutParams(layoutParams.toProto());
     }
+    if (isShowingHintText != null) {
+      builder.setIsShowingHintText(isShowingHintText);
+    }
     if (!TextUtils.isEmpty(hintText)) {
       builder.setHintText(hintText.toProto());
     }
     if (hintTextColor != null) {
       builder.setHintTextColor(hintTextColor);
     }
+    if (linkTextColor != null) {
+      builder.setLinkTextColor(linkTextColor);
+    }
+    if (alpha != null) {
+      builder.setAlpha(alpha);
+    }
 
     builder.addAllSuperclasses(superclassViews);
     for (ViewHierarchyAction action : actionList) {
       builder.addActions(action.toProto());
     }
+    if (collectionInfo != null) {
+      builder.setCollectionInfo(collectionInfo.toProto());
+    }
+    if (rangeInfo != null) {
+      builder.setRangeInfo(rangeInfo.toProto());
+    }
     for (Rect rect : textCharacterLocations) {
       builder.addTextCharacterLocations(rect.toProto());
+    }
+    for (Integer element : visibleCharacterLocationIndices) {
+      builder.addVisibleCharacterLocationIndices(element);
+    }
+    if (isHeading != null) {
+      builder.setIsHeading(isHeading);
     }
     return builder.build();
   }
@@ -1112,7 +1396,8 @@ public class ViewHierarchyElement {
     touchDelegateBounds.add(bounds);
   }
 
-  private @Nullable ViewHierarchyElement getViewHierarchyElementById(@Nullable Long id) {
+  @Nullable
+  private ViewHierarchyElement getViewHierarchyElementById(@Nullable Long id) {
     return (id != null) ? getWindow().getAccessibilityHierarchy().getViewById(id) : null;
   }
 
@@ -1144,6 +1429,7 @@ public class ViewHierarchyElement {
         && TextUtils.equals(getResourceName(), element.getResourceName())
         && TextUtils.equals(getTestTag(), element.getTestTag())
         && isImportantForAccessibility() == element.isImportantForAccessibility()
+        && Objects.equals(getImportantForAccessibility(), element.getImportantForAccessibility())
         && TextUtils.equals(getContentDescription(), element.getContentDescription())
         && TextUtils.equals(getText(), element.getText())
         && TextUtils.equals(getStateDescription(), element.getStateDescription())
@@ -1152,7 +1438,9 @@ public class ViewHierarchyElement {
         && Objects.equals(isVisibleToUser(), element.isVisibleToUser())
         && (isClickable() == element.isClickable())
         && (isLongClickable() == element.isLongClickable())
+        && (isContextClickable() == element.isContextClickable())
         && (isFocusable() == element.isFocusable())
+        && Objects.equals(isDismissable(), element.isDismissable())
         && Objects.equals(isEditable(), element.isEditable())
         && Objects.equals(isScrollable(), element.isScrollable())
         && Objects.equals(canScrollForward(), element.canScrollForward())
@@ -1161,6 +1449,8 @@ public class ViewHierarchyElement {
         && Objects.equals(isChecked(), element.isChecked())
         && Objects.equals(hasTouchDelegate(), element.hasTouchDelegate())
         && (isScreenReaderFocusable() == element.isScreenReaderFocusable())
+        && Objects.equals(getCollectionInfo(), element.getCollectionInfo())
+        && Objects.equals(getRangeInfo(), element.getRangeInfo())
         && Objects.equals(getTouchDelegateBounds(), element.getTouchDelegateBounds())
         && Objects.equals(getBoundsInScreen(), element.getBoundsInScreen())
         && Objects.equals(getNonclippedWidth(), element.getNonclippedWidth())
@@ -1177,9 +1467,13 @@ public class ViewHierarchyElement {
             getAccessibilityTraversalBefore(), element.getAccessibilityTraversalBefore())
         && Objects.equals(getDrawingOrder(), element.getDrawingOrder())
         && Objects.equals(getLayoutParams(), element.getLayoutParams())
+        && Objects.equals(isShowingHintText(), element.isShowingHintText())
         && TextUtils.equals(getHintText(), element.getHintText())
         && Objects.equals(getHintTextColor(), element.getHintTextColor())
-        && Objects.equals(getTextCharacterLocations(), element.getTextCharacterLocations());
+        && Objects.equals(getLinkTextColor(), element.getLinkTextColor())
+        && Objects.equals(getAlpha(), element.getAlpha())
+        && Objects.equals(getTextCharacterLocations(), element.getTextCharacterLocations())
+        && Objects.equals(isHeading(), element.isHeading());
   }
 
   private static boolean condensedUniqueIdEquals(

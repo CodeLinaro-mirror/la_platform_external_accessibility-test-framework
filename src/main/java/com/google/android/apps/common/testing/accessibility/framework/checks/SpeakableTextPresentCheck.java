@@ -14,12 +14,11 @@
 
 package com.google.android.apps.common.testing.accessibility.framework.checks;
 
-import static java.lang.Boolean.TRUE;
-
+import androidx.annotation.Nullable;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheck.Category;
-import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheck;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult;
+import com.google.android.apps.common.testing.accessibility.framework.HierarchyCheckResultCollection;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils;
@@ -28,10 +27,9 @@ import com.google.android.apps.common.testing.accessibility.framework.strings.St
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchy;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchyOrigin;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import java.util.Objects;
 
 /**
  * Checks that items that require speakable text have some. Does not check if the text makes sense.
@@ -40,12 +38,16 @@ public class SpeakableTextPresentCheck extends AccessibilityHierarchyCheck {
 
   /** Result when thew view is not visible. */
   public static final int RESULT_ID_NOT_VISIBLE = 1;
+
   /** Result when the view is not {@code importantForAccessibility}. */
   public static final int RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY = 2;
+
   /** Result when the view should not be focused by a screen reader. */
   public static final int RESULT_ID_SHOULD_NOT_FOCUS = 3;
+
   /** Result when the view is missing speakable text. */
   public static final int RESULT_ID_MISSING_SPEAKABLE_TEXT = 4;
+
   /** Result when the view is a WebView. */
   public static final int RESULT_ID_WEB_CONTENT = 5;
 
@@ -70,37 +72,22 @@ public class SpeakableTextPresentCheck extends AccessibilityHierarchyCheck {
       AccessibilityHierarchy hierarchy,
       @Nullable ViewHierarchyElement fromRoot,
       @Nullable Parameters parameters) {
-    List<AccessibilityHierarchyCheckResult> results = new ArrayList<>();
+    HierarchyCheckResultCollection results = new HierarchyCheckResultCollection(this.getClass());
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement element : viewsToEval) {
-      if (!TRUE.equals(element.isVisibleToUser())) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            element,
-            RESULT_ID_NOT_VISIBLE,
-            null));
+      if (!Objects.equals(element.isVisibleToUser(), true)) {
+        results.addNotRun(element, RESULT_ID_NOT_VISIBLE);
         continue;
       }
 
       if (!element.isImportantForAccessibility()) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            element,
-            RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY,
-            null));
+        results.addNotRun(element, RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY);
         continue;
       }
 
       if (element.checkInstanceOf(ViewHierarchyElementUtils.WEB_VIEW_CLASS_NAME)
           && element.getChildViewCount() == 0) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            element,
-            RESULT_ID_WEB_CONTENT,
-            null));
+        results.addNotRun(element, RESULT_ID_WEB_CONTENT);
         continue;
       }
 
@@ -109,49 +96,27 @@ public class SpeakableTextPresentCheck extends AccessibilityHierarchyCheck {
       if (hierarchy.getOrigin() == AccessibilityHierarchyOrigin.VIEWS) {
         if (TextUtils.equals(
             className, ViewHierarchyElementUtils.ANDROID_COMPOSE_VIEW_CLASS_NAME)) {
-          results.add(
-              new AccessibilityHierarchyCheckResult(
-                  this.getClass(),
-                  AccessibilityCheckResultType.NOT_RUN,
-                  element,
-                  RESULT_ID_UNSUPPORTED_COMPOSE_CONTENT,
-                  null));
+          results.addNotRun(element, RESULT_ID_UNSUPPORTED_COMPOSE_CONTENT);
           continue;
         }
         if (TextUtils.equals(className, ViewHierarchyElementUtils.FLUTTER_VIEW_CLASS_NAME)) {
-          results.add(
-              new AccessibilityHierarchyCheckResult(
-                  this.getClass(),
-                  AccessibilityCheckResultType.NOT_RUN,
-                  element,
-                  RESULT_ID_UNSUPPORTED_FLUTTER_CONTENT,
-                  null));
+          results.addNotRun(element, RESULT_ID_UNSUPPORTED_FLUTTER_CONTENT);
           continue;
         }
       }
 
       if (!ViewHierarchyElementUtils.shouldFocusView(element)) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.NOT_RUN,
-            element,
-            RESULT_ID_SHOULD_NOT_FOCUS,
-            null));
+        results.addNotRun(element, RESULT_ID_SHOULD_NOT_FOCUS);
         continue;
       }
 
       if (TextUtils.isEmpty(
           ViewHierarchyElementUtils.getSpeakableTextForElement(
               element, hierarchy.getDeviceState().getLocale()))) {
-        results.add(new AccessibilityHierarchyCheckResult(
-            this.getClass(),
-            AccessibilityCheckResultType.ERROR,
-            element,
-            RESULT_ID_MISSING_SPEAKABLE_TEXT,
-            null));
+        results.addError(element, RESULT_ID_MISSING_SPEAKABLE_TEXT);
       }
     }
-    return results;
+    return results.getResults();
   }
 
   @Override
@@ -172,23 +137,20 @@ public class SpeakableTextPresentCheck extends AccessibilityHierarchyCheck {
   }
 
   private static String generateMessageForResultId(Locale locale, int resultId) {
-    switch (resultId) {
-      case RESULT_ID_NOT_VISIBLE:
-        return StringManager.getString(locale, "result_message_not_visible");
-      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY:
-        return StringManager.getString(locale, "result_message_not_important_for_accessibility");
-      case RESULT_ID_SHOULD_NOT_FOCUS:
-        return StringManager.getString(locale, "result_message_should_not_focus");
-      case RESULT_ID_MISSING_SPEAKABLE_TEXT:
-        return StringManager.getString(locale, "result_message_missing_speakable_text");
-      case RESULT_ID_WEB_CONTENT:
-        return StringManager.getString(locale, "result_message_web_content");
-      case RESULT_ID_UNSUPPORTED_COMPOSE_CONTENT:
-        return StringManager.getString(locale, "result_message_unsupported_compose_content");
-      case RESULT_ID_UNSUPPORTED_FLUTTER_CONTENT:
-        return StringManager.getString(locale, "result_message_unsupported_flutter_content");
-      default:
-        throw new IllegalStateException("Unsupported result id: " + resultId);
-    }
+    return switch (resultId) {
+      case RESULT_ID_NOT_VISIBLE -> StringManager.getString(locale, "result_message_not_visible");
+      case RESULT_ID_NOT_IMPORTANT_FOR_ACCESSIBILITY ->
+          StringManager.getString(locale, "result_message_not_important_for_accessibility");
+      case RESULT_ID_SHOULD_NOT_FOCUS ->
+          StringManager.getString(locale, "result_message_should_not_focus");
+      case RESULT_ID_MISSING_SPEAKABLE_TEXT ->
+          StringManager.getString(locale, "result_message_missing_speakable_text");
+      case RESULT_ID_WEB_CONTENT -> StringManager.getString(locale, "result_message_web_content");
+      case RESULT_ID_UNSUPPORTED_COMPOSE_CONTENT ->
+          StringManager.getString(locale, "result_message_unsupported_compose_content");
+      case RESULT_ID_UNSUPPORTED_FLUTTER_CONTENT ->
+          StringManager.getString(locale, "result_message_unsupported_flutter_content");
+      default -> throw new IllegalStateException("Unsupported result id: " + resultId);
+    };
   }
 }
