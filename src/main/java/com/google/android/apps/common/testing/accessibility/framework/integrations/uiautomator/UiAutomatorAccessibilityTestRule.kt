@@ -15,8 +15,10 @@
  */
 package com.google.android.apps.common.testing.accessibility.framework.integrations.uiautomator
 
+import android.graphics.Bitmap
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.annotation.VisibleForTesting
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -30,6 +32,7 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.AccessibilityCheckException
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.AccessibilityNodeInfoValidator
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.Suppressor
+import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchyAndroid
 import com.google.errorprone.annotations.CanIgnoreReturnValue
 import java.util.function.Consumer
 import java.util.function.Predicate
@@ -50,6 +53,9 @@ import org.junit.runners.model.Statement
  * @property deferCheckExceptions If true, accessibility check exceptions will be collected and
  *   thrown after the test completes. Otherwise, exceptions will be thrown immediately when they
  *   occur.
+ * @property waitUntilStableTimeoutMs The timeout in milliseconds to wait for the UI to become
+ *   stable (e.g. for animations to complete). If 0, the screenshot will be taken immediately
+ *   without waiting for the UI to become stable.
  * @property T The subtype of [UiAutomatorAccessibilityTestRule] that is being used, for fluent
  *   chaining of the configuration methods.
  */
@@ -59,12 +65,19 @@ constructor(
   val checkOnPaused: Boolean,
   val runA11yCheckAfterTest: Boolean,
   val deferCheckExceptions: Boolean,
+  waitUntilStableTimeoutMs: Long,
 ) : ExternalResource() {
   /**
    * If you want to suppress certain results, either modify this one or call
    * [configureSuppressions].
    */
   val suppressor = Suppressor<AccessibilityHierarchyCheckResult>()
+
+  private val uiAutomatorSnapshotter =
+    UiAutomatorSnapshotter(
+      InstrumentationRegistry.getInstrumentation().targetContext,
+      waitUntilStableTimeoutMs,
+    )
 
   /**
    * If you want to customize Parameters, suppressions, etc, either modify this one or call
@@ -193,8 +206,33 @@ constructor(
   fun runChecks(node: AccessibilityNodeInfo) {
     if (!isCheckingEnabled) return
 
+    val root = generateSequence(node) { it.parent }.last()
+    val snapshot = uiAutomatorSnapshotter.apply(root)
+    return runChecks(node, snapshot.hierarchy, snapshot.screenshot)
+  }
+
+  /**
+   * Runs accessibility checks on the given tree hierarchy and screenshot.
+   *
+   * @param node The accessibility node info corresponding to the root of the hierarchy to validate.
+   * @param hierarchy The pre-built accessibility hierarchy.
+   * @param screenshot The screenshot of the UI, or null if no screenshot was captured.
+   * @throws AccessibilityCheckException if validation fails and [deferCheckExceptions] is false.
+   */
+  private fun runChecks(
+    node: AccessibilityNodeInfo,
+    hierarchy: AccessibilityHierarchyAndroid,
+    screenshot: Bitmap?,
+  ) {
     try {
-      validator.check(node)
+      val checkResults = validator.runAccessibilityChecks(node, hierarchy, screenshot)
+      val unused: List<AccessibilityHierarchyCheckResult> =
+        validator.processResults(
+          checkResults.element,
+          checkResults.results(),
+          checkNotNull(checkResults.hierarchy()),
+          checkResults.parameters,
+        )
     } catch (e: AccessibilityCheckException) {
       if (deferCheckExceptions) {
         collectedResults.addAll(e.results)
@@ -213,6 +251,7 @@ constructor(
    * @param onConfigure called with [validator] for easy altering of its options
    * @return this
    */
+  @CanIgnoreReturnValue
   fun configureValidator(onConfigure: Consumer<AccessibilityNodeInfoValidator>): T {
     onConfigure.accept(validator)
     return getThis()
@@ -308,6 +347,21 @@ constructor(
   @CanIgnoreReturnValue
   fun removeOnBeforeListener(listener: Consumer<Description>): T {
     beforeListeners.remove(listener)
+    return getThis()
+  }
+
+  /**
+   * Sets the timeout in milliseconds to wait for the UI to become stable.
+   *
+   * If 0, the screenshot will be taken immediately without waiting for the UI to become stable.
+   *
+   * @return this
+   */
+  // Eliminate this method by restructuring Google3UiAutomatorAccessibilityTestRuleAndroidTest
+  @VisibleForTesting
+  @CanIgnoreReturnValue
+  fun setWaitUntilStableTimeoutMs(timeoutMs: Long): T {
+    uiAutomatorSnapshotter.waitUntilStableTimeoutMs = timeoutMs
     return getThis()
   }
 

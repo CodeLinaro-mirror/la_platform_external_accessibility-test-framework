@@ -28,13 +28,14 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResultDescriptor;
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
+import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchy;
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.BitmapImage;
+import com.google.common.collect.ImmutableList;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import org.hamcrest.Matcher;
 import org.jspecify.annotations.Nullable;
 
@@ -117,25 +118,39 @@ public abstract class AccessibilityValidatorBase<
   protected List<C> checkAndReturnResults(E element, Parameters parameters) {
     checkNotNull(element);
     checkNotNull(parameters);
+
+    if (screenshotCapturer != null) {
+      Bitmap screenshot = screenshotCapturer.apply(element);
+      if (screenshot != null) {
+        parameters = addScreenshotToParameters(parameters, screenshot);
+      }
+    }
+
+    E elementToCheck = runChecksFromRootView ? determineRoot(element) : element;
+    AccessibilityCheckResults<E, C> checkResults =
+        runAccessibilityChecks(elementToCheck, parameters);
+    return processResults(
+        element, checkResults.results(), checkNotNull(checkResults.hierarchy()), parameters);
+  }
+
+  /**
+   * Adds a screenshot to the given parameters and increments the screenshot counter.
+   *
+   * @param parameters the parameters to add the screenshot to
+   * @param screenshot the screenshot to add
+   * @return the copy of parameters with the screenshot added
+   */
+  protected Parameters addScreenshotToParameters(Parameters parameters, Bitmap screenshot) {
     try {
       parameters = parameters.clone();
     } catch (CloneNotSupportedException e) {
       throw new RuntimeException("Could not clone parameters", e);
     }
 
-    Bitmap screenshot = null;
-    if (screenshotCapturer != null) {
-      screenshot = screenshotCapturer.apply(element);
-      if (screenshot != null) {
-        parameters.putScreenCapture(new BitmapImage(screenshot));
+    parameters.putScreenCapture(new BitmapImage(screenshot));
+    screenshotsCaptured++;
 
-        screenshotsCaptured++;
-      }
-    }
-
-    E elementToCheck = runChecksFromRootView ? determineRoot(element) : element;
-    List<C> results = runAccessibilityChecks(elementToCheck, parameters);
-    return processResults(element, results, screenshot);
+    return parameters;
   }
 
   /**
@@ -152,14 +167,16 @@ public abstract class AccessibilityValidatorBase<
    *     #getSuppressingResultMatcher()} will be replaced with a copy whose type is SUPPRESSED.
    */
   @VisibleForTesting
-  public List<C> processResults(E element, List<C> results, @Nullable Bitmap screenshot) {
+  public List<C> processResults(
+      E element, List<C> results, AccessibilityHierarchy hierarchy, Parameters parameters) {
     List<C> processedResults = suppressMatchingResults(results, getSuppressingResultMatcher());
     for (AccessibilityCheckResultsListener<E, C> checkListener : checkListeners) {
-      checkListener.onResults(element, processedResults, screenshot);
+      checkListener.onResults(
+          new AccessibilityCheckResults<>(element, processedResults, hierarchy, parameters));
     }
 
-    List<AccessibilityCheckResult> severeResults =
-        processedResults.stream().filter(this::isSevere).collect(Collectors.toUnmodifiableList());
+    ImmutableList<AccessibilityCheckResult> severeResults =
+        processedResults.stream().filter(this::isSevere).collect(toImmutableList());
     if (!severeResults.isEmpty()) {
       throw new AccessibilityCheckException(severeResults, resultDescriptor);
     }
@@ -172,9 +189,10 @@ public abstract class AccessibilityValidatorBase<
    *
    * @param element the element to check
    * @param parameters supplemental input data and preferences
-   * @return a list of the results of the checks
+   * @return the results of the evaluation of checks and the hierarchy that was checked
    */
-  protected abstract List<C> runAccessibilityChecks(E element, Parameters parameters);
+  protected abstract AccessibilityCheckResults<E, C> runAccessibilityChecks(
+      E element, Parameters parameters);
 
   /**
    * @return the topmost ancestor (root) of the given element
@@ -380,14 +398,24 @@ public abstract class AccessibilityValidatorBase<
     return false;
   }
 
+  /**
+   * A container for the results of an evaluation of a set of accessibility checks.
+   *
+   * @param element the element that was checked
+   * @param results results from the evaluation of checks. This may include results whose {@code
+   *     getType} returns {@code NOT_RUN} or {@code SUPPRESSED} if a suppressing result matcher was
+   *     specified.
+   * @param hierarchy the hierarchy of the element, or null if no checks were run.
+   * @param parameters the parameters used when evaluating the checks.
+   */
+  public static record AccessibilityCheckResults<E, C extends AccessibilityCheckResult>(
+      E element,
+      List<C> results,
+      @Nullable AccessibilityHierarchy hierarchy,
+      Parameters parameters) {}
+
   /** Interface for receiving callbacks when results have been obtained. */
   public interface AccessibilityCheckResultsListener<E, C extends AccessibilityCheckResult> {
-    /**
-     * @param results results from the evaluation of checks. This may include results whose {@code
-     *     getType} returns {@code NOT_RUN} or {@code SUPPRESSED} if a suppressing result matcher
-     *     was specified.
-     */
-    void onResults(E element, List<? extends C> results, @Nullable Bitmap screenshot);
+    void onResults(AccessibilityCheckResults<E, C> checkResults);
   }
-
 }
