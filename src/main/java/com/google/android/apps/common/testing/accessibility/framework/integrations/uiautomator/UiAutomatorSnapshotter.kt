@@ -15,6 +15,7 @@ package com.google.android.apps.common.testing.accessibility.framework.integrati
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
@@ -80,6 +81,10 @@ constructor(
     return waitForStable(
       screenshotProvider,
       {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+          // Purge stale in-memory ANIs so we could get latest view hierarchy via IPC to check
+          InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
+        }
         node.refresh()
         // This builder creates a default WindowHierarchyElementAndroid to represent the window
         // rooted at `node`. This will be the value returned by `getActiveWindow()` in the
