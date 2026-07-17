@@ -234,7 +234,6 @@ public class AccessibilityHierarchyAndroid extends AccessibilityHierarchy {
     }
   }
 
-  @RequiresApi(Build.VERSION_CODES.LOLLIPOP_MR1)
   private void resolveAccessibilityTraversalRelationshipsAmongInfos(
       BiMap<Long, AccessibilityNodeInfo> originMap) {
     for (Map.Entry<Long, AccessibilityNodeInfo> entry : originMap.entrySet()) {
@@ -262,7 +261,6 @@ public class AccessibilityHierarchyAndroid extends AccessibilityHierarchy {
     }
   }
 
-  @RequiresApi(Build.VERSION_CODES.LOLLIPOP_MR1)
   private void resolveAccessibilityTraversalRelationshipsAmongViews(
       Context context, BiMap<Long, View> originMap) {
     for (Map.Entry<Long, View> entry : originMap.entrySet()) {
@@ -409,7 +407,6 @@ public class AccessibilityHierarchyAndroid extends AccessibilityHierarchy {
    * @param context The {@link Context} from which certain aspects of a device's state will be
    *     captured
    */
-  @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
   public static BuilderAndroid newBuilder(
       List<AccessibilityWindowInfo> fromWindowList, Context context) {
     BuilderAndroid builder = new BuilderAndroid();
@@ -822,7 +819,6 @@ public class AccessibilityHierarchyAndroid extends AccessibilityHierarchy {
       return hierarchy;
     }
 
-    @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
     private AccessibilityHierarchyAndroid buildHierarchyFromWindowList(
         List<AccessibilityWindowInfo> fromWindowList,
         Context context,
