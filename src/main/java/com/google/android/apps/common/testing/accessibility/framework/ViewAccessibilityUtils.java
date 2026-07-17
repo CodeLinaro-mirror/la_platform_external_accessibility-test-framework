@@ -61,36 +61,6 @@ public final class ViewAccessibilityUtils {
       return false;
     }
 
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
-      // On APIs between 16 and 21, we must piece together accessibility importance from the
-      // available properties. We return false incorrectly for some cases where unretrievable
-      // listeners prevent us from determining importance.
-
-      // If the developer marked the view as explicitly not important, it isn't.
-      int mode = view.getImportantForAccessibility();
-      if ((mode == View.IMPORTANT_FOR_ACCESSIBILITY_NO)
-          || (mode == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)) {
-        return false;
-      }
-
-      // No parent view can be hiding us. (APIs 19 to 21)
-      ViewParent parent = view.getParent();
-      while (parent instanceof View) {
-        if (((View) parent).getImportantForAccessibility()
-            == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) {
-          return false;
-        }
-        parent = parent.getParent();
-      }
-
-      // Interrogate the view's other properties to determine importance.
-      return (mode == View.IMPORTANT_FOR_ACCESSIBILITY_YES)
-          || isActionableForAccessibility(view)
-          || hasListenersForAccessibility(view)
-          || (view.getAccessibilityNodeProvider() != null)
-          || isAccessibilityLiveRegion(view);
-    }
-
     return view.isImportantForAccessibility();
   }
 
