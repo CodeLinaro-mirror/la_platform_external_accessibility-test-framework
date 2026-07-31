@@ -509,41 +509,19 @@ public class HashMapResultMetadata implements ResultMetadata {
 
     public TypedValue(TypedValueProto proto) {
       type = Type.fromProto(proto.getType());
-      switch (type) {
-        case BOOLEAN:
-          value = proto.getBooleanValue();
-          break;
-        case BYTE:
-          value = proto.getByteValue().asReadOnlyByteBuffer().get();
-          break;
-        case SHORT:
-          value = proto.getShortValue().asReadOnlyByteBuffer().getShort();
-          break;
-        case CHAR:
-          value = proto.getCharValue().asReadOnlyByteBuffer().getChar();
-          break;
-        case INT:
-          value = proto.getIntValue();
-          break;
-        case FLOAT:
-          value = proto.getFloatValue();
-          break;
-        case LONG:
-          value = proto.getLongValue();
-          break;
-        case DOUBLE:
-          value = proto.getDoubleValue();
-          break;
-        case STRING:
-          value = proto.getStringValue();
-          break;
-        case STRING_LIST:
-          value = ImmutableList.copyOf(proto.getStringListValue().getValuesList());
-          break;
-        case INTEGER_LIST:
-          value = ImmutableList.copyOf(proto.getIntListValue().getValuesList());
-          break;
-      }
+      value = switch (type) {
+        case BOOLEAN -> proto.getBooleanValue();
+        case BYTE -> proto.getByteValue().asReadOnlyByteBuffer().get();
+        case SHORT -> proto.getShortValue().asReadOnlyByteBuffer().getShort();
+        case CHAR -> proto.getCharValue().asReadOnlyByteBuffer().getChar();
+        case INT -> proto.getIntValue();
+        case FLOAT -> proto.getFloatValue();
+        case LONG -> proto.getLongValue();
+        case DOUBLE -> proto.getDoubleValue();
+        case STRING -> proto.getStringValue();
+        case STRING_LIST -> ImmutableList.copyOf(proto.getStringListValue().getValuesList());
+        case INTEGER_LIST -> ImmutableList.copyOf(proto.getIntListValue().getValuesList());
+      };
     }
 
     @SuppressWarnings("unchecked") // Safe specification in TypedValue
@@ -551,47 +529,31 @@ public class HashMapResultMetadata implements ResultMetadata {
       TypedValueProto.Builder builder = TypedValueProto.newBuilder();
       builder.setType(type.toProto());
       switch (type) {
-        case BOOLEAN:
-          builder.setBooleanValue((boolean) value);
-          break;
-        case BYTE:
+        case BOOLEAN -> builder.setBooleanValue((boolean) value);
+        case BYTE -> {
           ByteBuffer byteBuffer = ByteBuffer.allocate(1);
           byteBuffer.put((byte) value).flip();
           builder.setByteValue(ByteString.copyFrom(byteBuffer));
-          break;
-        case SHORT:
+        }
+        case SHORT -> {
           ByteBuffer shortBuffer = ByteBuffer.allocate(2);
           shortBuffer.putShort((short) value).flip();
           builder.setShortValue(ByteString.copyFrom(shortBuffer));
-          break;
-        case CHAR:
+        }
+        case CHAR -> {
           ByteBuffer charBuffer = ByteBuffer.allocate(2);
           charBuffer.putChar((char) value).flip();
           builder.setCharValue(ByteString.copyFrom(charBuffer));
-          break;
-        case INT:
-          builder.setIntValue((int) value);
-          break;
-        case FLOAT:
-          builder.setFloatValue((float) value);
-          break;
-        case LONG:
-          builder.setLongValue((long) value);
-          break;
-        case DOUBLE:
-          builder.setDoubleValue((double) value);
-          break;
-        case STRING:
-          builder.setStringValue((String) value);
-          break;
-        case STRING_LIST:
-          builder.setStringListValue(
-              StringListProto.newBuilder().addAllValues((ImmutableList<String>) value).build());
-          break;
-        case INTEGER_LIST:
-          builder.setIntListValue(
-              IntListProto.newBuilder().addAllValues((ImmutableList<Integer>) value).build());
-          break;
+        }
+        case INT -> builder.setIntValue((int) value);
+        case FLOAT -> builder.setFloatValue((float) value);
+        case LONG -> builder.setLongValue((long) value);
+        case DOUBLE -> builder.setDoubleValue((double) value);
+        case STRING -> builder.setStringValue((String) value);
+        case STRING_LIST -> builder.setStringListValue(
+            StringListProto.newBuilder().addAllValues((ImmutableList<String>) value).build());
+        case INTEGER_LIST -> builder.setIntListValue(
+            IntListProto.newBuilder().addAllValues((ImmutableList<Integer>) value).build());
       }
       return builder.build();
     }
