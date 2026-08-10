@@ -17,6 +17,7 @@ package com.google.android.apps.common.testing.accessibility.framework.checks;
 import static com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils.ABS_LIST_VIEW_CLASS_NAME;
 import static com.google.android.apps.common.testing.accessibility.framework.ViewHierarchyElementUtils.WEB_VIEW_CLASS_NAME;
 import static com.google.common.base.Preconditions.checkNotNull;
+import static com.google.common.collect.ImmutableList.toImmutableList;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -29,11 +30,15 @@ import com.google.android.apps.common.testing.accessibility.framework.Parameters
 import com.google.android.apps.common.testing.accessibility.framework.ResultMetadata;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Point;
 import com.google.android.apps.common.testing.accessibility.framework.replacements.Rect;
+import com.google.android.apps.common.testing.accessibility.framework.replacements.Span;
+import com.google.android.apps.common.testing.accessibility.framework.replacements.SpannableString;
+import com.google.android.apps.common.testing.accessibility.framework.replacements.Spans;
 import com.google.android.apps.common.testing.accessibility.framework.strings.StringManager;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchy;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.DisplayInfo;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.DisplayInfo.Metrics;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
+import com.google.common.collect.ImmutableList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -212,7 +217,7 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
     int sdkVersion = hierarchy.getDeviceState().getSdkVersion();
     List<? extends ViewHierarchyElement> viewsToEval = getElementsToEvaluate(fromRoot, hierarchy);
     for (ViewHierarchyElement view : viewsToEval) {
-      if (!(view.isClickable() || view.isLongClickable())) {
+      if (!(view.isClickable() || view.isLongClickable() || isStandaloneLinkSingleSpan(view))) {
         results.addNotRun(view, RESULT_ID_NOT_CLICKABLE);
         continue;
       }
@@ -732,6 +737,24 @@ public class TouchTargetSizeCheck extends AccessibilityHierarchyCheck {
     ViewHierarchyElement parent = view.getParentView();
     return (parent != null)
         && (parent.checkInstanceOf(WEB_VIEW_CLASS_NAME) || hasWebViewAncestor(parent));
+  }
+
+  /**
+   * Returns {@code true} if the given element's text contains only a single clickable span that
+   * covers the entire text.
+   */
+  private static boolean isStandaloneLinkSingleSpan(ViewHierarchyElement view) {
+    SpannableString text = view.getText();
+    if (text == null) {
+      return false;
+    }
+    ImmutableList<Span> clickableSpans =
+        text.getSpans().stream()
+            .filter(span -> span instanceof Spans.ClickableSpan)
+            .collect(toImmutableList());
+    return (clickableSpans.size() == 1)
+        && (clickableSpans.get(0).getStart() == 0)
+        && (clickableSpans.get(0).getEnd() == text.length());
   }
 
   /**
