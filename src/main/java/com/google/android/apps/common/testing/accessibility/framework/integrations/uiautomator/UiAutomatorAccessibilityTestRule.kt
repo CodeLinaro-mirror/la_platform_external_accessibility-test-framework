@@ -18,14 +18,12 @@ package com.google.android.apps.common.testing.accessibility.framework.integrati
 import android.graphics.Bitmap
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.annotation.VisibleForTesting
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiAccessibilityValidator
-import androidx.test.uiautomator.UiDevice
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityHierarchyCheckResult
@@ -33,6 +31,7 @@ import com.google.android.apps.common.testing.accessibility.framework.integratio
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.AccessibilityNodeInfoValidator
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.Suppressor
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchyAndroid
+import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement
 import com.google.errorprone.annotations.CanIgnoreReturnValue
 import java.util.function.Consumer
 import java.util.function.Predicate
@@ -56,16 +55,19 @@ import org.junit.runners.model.Statement
  * @property waitUntilStableTimeoutMs The timeout in milliseconds to wait for the UI to become
  *   stable (e.g. for animations to complete). If 0, the screenshot will be taken immediately
  *   without waiting for the UI to become stable.
+ * @property runChecksFromRootView If true, accessibility checks will be evaluated on the entire
+ *   window hierarchy. If false, accessibility checks will be run on the subtree starting from the
+ *   node provided to [runChecks()], if any.
  * @property T The subtype of [UiAutomatorAccessibilityTestRule] that is being used, for fluent
  *   chaining of the configuration methods.
  */
-// TODO: b/500797221 - Make this a concrete class suitable for 3P use.
 abstract class UiAutomatorAccessibilityTestRule<T : UiAutomatorAccessibilityTestRule<T>>
 constructor(
   val checkOnPaused: Boolean,
   val runA11yCheckAfterTest: Boolean,
   val deferCheckExceptions: Boolean,
   waitUntilStableTimeoutMs: Long,
+  val runChecksFromRootView: Boolean = true,
 ) : ExternalResource() {
   /**
    * If you want to suppress certain results, either modify this one or call
@@ -73,24 +75,17 @@ constructor(
    */
   val suppressor = Suppressor<AccessibilityHierarchyCheckResult>()
 
-  private val uiAutomatorSnapshotter =
-    UiAutomatorSnapshotter(
-      InstrumentationRegistry.getInstrumentation().targetContext,
-      waitUntilStableTimeoutMs,
-    )
+  private val context = InstrumentationRegistry.getInstrumentation().targetContext
+  private val uiAutomatorSnapshotter = UiAutomatorSnapshotter(context, waitUntilStableTimeoutMs)
 
   /**
    * If you want to customize Parameters, suppressions, etc, either modify this one or call
    * [configureValidator].
    */
   val validator: AccessibilityNodeInfoValidator =
-    AccessibilityNodeInfoValidator(InstrumentationRegistry.getInstrumentation().targetContext)
-      // TODO: b/469080565 - Use preset default once MatchingTextCheck has been promoted to LATEST.
+    AccessibilityNodeInfoValidator(context)
       .setCheckPreset(AccessibilityCheckPreset.PRERELEASE)
       .setSuppressingResultMatcherSupplier(suppressor::getMatcher)
-      .setScreenshotCapturer {
-        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).takeScreenshot()
-      }
 
   private val collectedResults: MutableSet<AccessibilityCheckResult> = mutableSetOf()
   private var _isCheckingEnabled: Boolean = true
@@ -116,7 +111,6 @@ constructor(
         }
       }
 
-  private val uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
   private val validatorCheck: UiAccessibilityValidator = UiAccessibilityValidator { node ->
     runChecks(node)
   }
@@ -129,6 +123,7 @@ constructor(
       if (!isCheckingEnabled) return@ActivityLifecycleCallback
 
       if (stage == Stage.PAUSED) {
+        Log.i(TAG, "Activity transitioned to ${stage}")
         runChecks()
       }
     }
@@ -155,6 +150,7 @@ constructor(
   override fun after() {
     try {
       if (runA11yCheckAfterTest && isCheckingEnabled) {
+        Log.i(TAG, "Running accessibility checks after test")
         runChecks()
       }
     } finally {
@@ -192,45 +188,50 @@ constructor(
   fun runChecks() {
     if (!isCheckingEnabled) return
 
-    return runChecks(
-      uiDevice.windowRoots.firstOrNull() ?: throw IllegalStateException("No root window found")
-    )
+    return runChecks(null)
   }
 
   /**
    * Runs the a11y checks on the given a11y tree, for explicit verification at specific points of a
    * test.
    *
-   * @param node The point at which to start checks.
+   * @param node A node of interest in the a11y tree; usually the subject of a test action.
    */
-  fun runChecks(node: AccessibilityNodeInfo) {
+  fun runChecks(node: AccessibilityNodeInfo?) {
     if (!isCheckingEnabled) return
 
-    val root = generateSequence(node) { it.parent }.last()
-    val snapshot = uiAutomatorSnapshotter.apply(root)
-    return runChecks(node, snapshot.hierarchy, snapshot.screenshot)
+    val snapshot = uiAutomatorSnapshotter.apply(node)
+    runChecks(snapshot.scopeElement, snapshot.hierarchy, snapshot.screenshot)
   }
 
   /**
    * Runs accessibility checks on the given tree hierarchy and screenshot.
    *
-   * @param node The accessibility node info corresponding to the root of the hierarchy to validate.
+   * @param scopeElement The accessibility node info corresponding to the root of the hierarchy to
+   *   validate.
    * @param hierarchy The pre-built accessibility hierarchy.
    * @param screenshot The screenshot of the UI, or null if no screenshot was captured.
    * @throws AccessibilityCheckException if validation fails and [deferCheckExceptions] is false.
    */
   private fun runChecks(
-    node: AccessibilityNodeInfo,
+    scopeElement: ViewHierarchyElement?,
     hierarchy: AccessibilityHierarchyAndroid,
     screenshot: Bitmap?,
   ) {
     try {
-      val checkResults = validator.runAccessibilityChecks(node, hierarchy, screenshot)
+      // If runChecksFromRootView is false, don't supply `scopeElement` to the validator so that the
+      // checks will be run on the entire hierarchy.
+      val checkResults =
+        validator.runAccessibilityChecks(
+          if (runChecksFromRootView) null else scopeElement,
+          hierarchy,
+          screenshot,
+        )
       val unused: List<AccessibilityHierarchyCheckResult> =
         validator.processResults(
-          checkResults.element,
-          checkResults.results(),
-          checkNotNull(checkResults.hierarchy()),
+          context,
+          checkResults.results,
+          checkNotNull(checkResults.hierarchy),
           checkResults.parameters,
         )
     } catch (e: AccessibilityCheckException) {
@@ -350,22 +351,7 @@ constructor(
     return getThis()
   }
 
-  /**
-   * Sets the timeout in milliseconds to wait for the UI to become stable.
-   *
-   * If 0, the screenshot will be taken immediately without waiting for the UI to become stable.
-   *
-   * @return this
-   */
-  // Eliminate this method by restructuring Google3UiAutomatorAccessibilityTestRuleAndroidTest
-  @VisibleForTesting
-  @CanIgnoreReturnValue
-  fun setWaitUntilStableTimeoutMs(timeoutMs: Long): T {
-    uiAutomatorSnapshotter.waitUntilStableTimeoutMs = timeoutMs
-    return getThis()
-  }
-
   companion object {
-    protected const val TAG = "UiAutomatorAccessibilityTestRule"
+    private const val TAG = "UiAutomatorAccessibilityTestRule"
   }
 }

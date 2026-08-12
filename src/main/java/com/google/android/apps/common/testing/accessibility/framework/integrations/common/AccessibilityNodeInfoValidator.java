@@ -28,6 +28,7 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.Parameters;
 import com.google.android.apps.common.testing.accessibility.framework.integrations.common.AccessibilityValidatorBase.AccessibilityCheckResults;
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchyAndroid;
+import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,50 +47,49 @@ public class AccessibilityNodeInfoValidator
     this.context = context;
   }
 
-  // TODO: b/520124387 - Respect the runChecksFromRootView setting.
   @Override
-  protected AccessibilityCheckResults<AccessibilityNodeInfo, AccessibilityHierarchyCheckResult>
-      runAccessibilityChecks(AccessibilityNodeInfo element, Parameters parameters) {
+  protected AccessibilityCheckResults<AccessibilityHierarchyCheckResult> runAccessibilityChecks(
+      AccessibilityNodeInfo element, Parameters parameters) {
+
+    ViewHierarchyElement scopeElement = null;
     AccessibilityHierarchyAndroid hierarchy =
         AccessibilityHierarchyAndroid.newBuilder(element, context).build();
-    return runAccessibilityChecks(element, hierarchy, parameters);
+    return runAccessibilityChecks(scopeElement, hierarchy, parameters);
   }
 
   /**
    * Runs accessibility checks on the given hierarchy, optionally using the provided screenshot.
    *
-   * @param element the node being checked
+   * @param scopeElement indicates the subtree of the hierarchy to run the checks on, or {@code
+   *     null} to check the entire hierarchy
    * @param hierarchy the pre-built accessibility hierarchy
    * @param screenshot the screenshot matching the hierarchy representation, or {@code null} if no
    *     screenshot is available
    * @return the results of the evaluation of the accessibility checks
    */
-  public AccessibilityCheckResults<AccessibilityNodeInfo, AccessibilityHierarchyCheckResult>
-      runAccessibilityChecks(
-          AccessibilityNodeInfo element,
-          AccessibilityHierarchyAndroid hierarchy,
-          @Nullable Bitmap screenshot) {
+  public AccessibilityCheckResults<AccessibilityHierarchyCheckResult> runAccessibilityChecks(
+      @Nullable ViewHierarchyElement scopeElement,
+      AccessibilityHierarchyAndroid hierarchy,
+      @Nullable Bitmap screenshot) {
     Parameters parameters = this.parameters;
     if (screenshot != null) {
       parameters = addScreenshotToParameters(parameters, screenshot);
     }
-    return runAccessibilityChecks(element, hierarchy, parameters);
+    return runAccessibilityChecks(scopeElement, hierarchy, parameters);
   }
 
-  private AccessibilityCheckResults<AccessibilityNodeInfo, AccessibilityHierarchyCheckResult>
-      runAccessibilityChecks(
-          AccessibilityNodeInfo element,
-          AccessibilityHierarchyAndroid hierarchy,
-          Parameters parameters) {
+  private AccessibilityCheckResults<AccessibilityHierarchyCheckResult> runAccessibilityChecks(
+      @Nullable ViewHierarchyElement scopeElement,
+      AccessibilityHierarchyAndroid hierarchy,
+      Parameters parameters) {
     ImmutableSet<AccessibilityHierarchyCheck> checks =
         AccessibilityCheckPreset.getAccessibilityHierarchyChecksForPreset(preset);
     List<AccessibilityHierarchyCheckResult> results =
         checks.stream()
             .flatMap(
-                check ->
-                    check.runCheckOnHierarchy(hierarchy, /* fromRoot= */ null, parameters).stream())
+                check -> check.runCheckOnHierarchy(hierarchy, scopeElement, parameters).stream())
             .collect(toCollection(ArrayList::new));
-    return new AccessibilityCheckResults<>(element, results, hierarchy, parameters);
+    return new AccessibilityCheckResults<>(context, results, hierarchy, parameters);
   }
 
   @Override
@@ -112,6 +112,11 @@ public class AccessibilityNodeInfoValidator
   protected AccessibilityHierarchyCheckResult getSuppressedResultCopy(
       AccessibilityHierarchyCheckResult element) {
     return element.getSuppressedResultCopy();
+  }
+
+  @Override
+  protected Context getContext(AccessibilityNodeInfo unusedElement) {
+    return context;
   }
 
   @Override
