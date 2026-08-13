@@ -20,6 +20,7 @@ import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkNotNull;
 import static com.google.common.collect.ImmutableList.toImmutableList;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.os.StrictMode;
 import androidx.annotation.VisibleForTesting;
@@ -51,7 +52,7 @@ import org.jspecify.annotations.Nullable;
 public abstract class AccessibilityValidatorBase<
     E, C extends AccessibilityCheckResult, S extends AccessibilityValidatorBase<E, C, S>> {
 
-  protected final List<AccessibilityCheckResultsListener<E, C>> checkListeners = new ArrayList<>();
+  protected final List<AccessibilityCheckResultsListener<C>> checkListeners = new ArrayList<>();
   protected AccessibilityCheckPreset preset = AccessibilityCheckPreset.LATEST;
 
   protected @Nullable Function<E, @Nullable Bitmap> screenshotCapturer;
@@ -127,10 +128,12 @@ public abstract class AccessibilityValidatorBase<
     }
 
     E elementToCheck = runChecksFromRootView ? determineRoot(element) : element;
-    AccessibilityCheckResults<E, C> checkResults =
-        runAccessibilityChecks(elementToCheck, parameters);
+    AccessibilityCheckResults<C> checkResults = runAccessibilityChecks(elementToCheck, parameters);
     return processResults(
-        element, checkResults.results(), checkNotNull(checkResults.hierarchy()), parameters);
+        getContext(element),
+        checkResults.results(),
+        checkNotNull(checkResults.hierarchy()),
+        parameters);
   }
 
   /**
@@ -154,25 +157,24 @@ public abstract class AccessibilityValidatorBase<
   }
 
   /**
-   * Runs accessibility checks on a element hierarchy
+   * Processes the results of the accessibility checks.
    *
    * <ol>
+   *   <li>Suppresses results that match the {@link #getSuppressingResultMatcher()}.
    *   <li>Calls {@link AccessibilityCheckResultsListener#onResults} for any registered listeners.
    *   <li>Throws an {@link AccessibilityViewCheckException} containing all severe results,
    *       depending on the value of {@link #throwExceptionFor}.
    * </ol>
    *
-   * @param element the element to check
    * @return The same values as in {@code results}, except that any result that matches {@link
    *     #getSuppressingResultMatcher()} will be replaced with a copy whose type is SUPPRESSED.
    */
-  @VisibleForTesting
   public List<C> processResults(
-      E element, List<C> results, AccessibilityHierarchy hierarchy, Parameters parameters) {
+      Context context, List<C> results, AccessibilityHierarchy hierarchy, Parameters parameters) {
     List<C> processedResults = suppressMatchingResults(results, getSuppressingResultMatcher());
-    for (AccessibilityCheckResultsListener<E, C> checkListener : checkListeners) {
+    for (AccessibilityCheckResultsListener<C> checkListener : checkListeners) {
       checkListener.onResults(
-          new AccessibilityCheckResults<>(element, processedResults, hierarchy, parameters));
+          new AccessibilityCheckResults<>(context, processedResults, hierarchy, parameters));
     }
 
     ImmutableList<AccessibilityCheckResult> severeResults =
@@ -191,7 +193,7 @@ public abstract class AccessibilityValidatorBase<
    * @param parameters supplemental input data and preferences
    * @return the results of the evaluation of checks and the hierarchy that was checked
    */
-  protected abstract AccessibilityCheckResults<E, C> runAccessibilityChecks(
+  protected abstract AccessibilityCheckResults<C> runAccessibilityChecks(
       E element, Parameters parameters);
 
   /**
@@ -204,6 +206,12 @@ public abstract class AccessibilityValidatorBase<
    * SUPPRESSED.
    */
   protected abstract C getSuppressedResultCopy(C element);
+
+  /**
+   * @return the context of the given element
+   */
+
+  protected abstract Context getContext(E element);
 
   /** Returns this object, for setter-chaining while preserving the subclass's type */
   protected abstract S getThis();
@@ -316,7 +324,7 @@ public abstract class AccessibilityValidatorBase<
    * @return this
    */
   @CanIgnoreReturnValue
-  public S addCheckResultsListener(AccessibilityCheckResultsListener<E, C> listener) {
+  public S addCheckResultsListener(AccessibilityCheckResultsListener<C> listener) {
     checkNotNull(listener);
     checkListeners.add(listener);
     return getThis();
@@ -401,21 +409,22 @@ public abstract class AccessibilityValidatorBase<
   /**
    * A container for the results of an evaluation of a set of accessibility checks.
    *
-   * @param element the element that was checked
+   * @param context the context of the elements that were checked
    * @param results results from the evaluation of checks. This may include results whose {@code
    *     getType} returns {@code NOT_RUN} or {@code SUPPRESSED} if a suppressing result matcher was
    *     specified.
    * @param hierarchy the hierarchy of the element, or null if no checks were run.
    * @param parameters the parameters used when evaluating the checks.
    */
-  public static record AccessibilityCheckResults<E, C extends AccessibilityCheckResult>(
-      E element,
+  public static record AccessibilityCheckResults<C extends AccessibilityCheckResult>(
+
+      Context context,
       List<C> results,
       @Nullable AccessibilityHierarchy hierarchy,
       Parameters parameters) {}
 
   /** Interface for receiving callbacks when results have been obtained. */
-  public interface AccessibilityCheckResultsListener<E, C extends AccessibilityCheckResult> {
-    void onResults(AccessibilityCheckResults<E, C> checkResults);
+  public interface AccessibilityCheckResultsListener<C extends AccessibilityCheckResult> {
+    void onResults(AccessibilityCheckResults<C> checkResults);
   }
 }
